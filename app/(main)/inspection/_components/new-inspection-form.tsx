@@ -16,6 +16,7 @@ import type { FacilityRow } from "@/lib/assets";
 import { createInspectionAction } from "../actions";
 import { CommitteeRow } from "./committee-form";
 import { todayBangkok } from "@/lib/local-date";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 type Asset = {
   id: number;
@@ -122,18 +123,15 @@ export default function NewInspectionForm({ facilities, workGroups = [] }: { fac
           <label className="text-sm font-semibold" style={{ color: "var(--foreground)" }} htmlFor="inspection-work-group">
             กลุ่มงานที่ตรวจนับ
           </label>
-          <select
+          <WorkGroupSelect
             id="inspection-work-group"
             name="workGroupId"
             value={workGroupId}
-            onChange={(e) => { setWorkGroupId(e.target.value); table.resetPage(); }}
+            onChange={(next) => { setWorkGroupId(next); table.resetPage(); }}
             disabled={!selectedFacilityId || facilityGroups.length === 0}
-            className="w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-50"
-            style={{ borderColor: "var(--line)", color: "var(--foreground)" }}
-          >
-            <option value="">{selectedFacilityId && facilityGroups.length === 0 ? "หน่วยงานนี้ยังไม่มีกลุ่มงาน (ตรวจทั้งหน่วยงาน)" : "ทุกกลุ่มงาน (ตรวจทั้งหน่วยงาน)"}</option>
-            {facilityGroups.map((group) => <option key={group.id} value={group.id}>{group.workGroupName}</option>)}
-          </select>
+            emptyLabel={selectedFacilityId && facilityGroups.length === 0 ? "หน่วยงานนี้ยังไม่มีกลุ่มงาน (ตรวจทั้งหน่วยงาน)" : "ทุกกลุ่มงาน (ตรวจทั้งหน่วยงาน)"}
+            workGroups={facilityGroups}
+          />
         </div>
 
         {/* Round name */}

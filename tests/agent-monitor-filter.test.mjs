@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { filterMonitorRows, normalizeSeverityFilter } = loadTs("lib/agent-monitor-filter.ts");
+const { filterMonitorRows, normalizeSeverityFilter, normalizeLevelFilter } = loadTs("lib/agent-monitor-filter.ts");
 
 const row = (id, worst, codes, device = {}) => ({
   device: { id, hostname: `PC-${id}`, operatingSystem: "Microsoft Windows 11 Pro", facilityName: "สสจ.สตูล", ...device },
@@ -44,4 +44,14 @@ test("unknown severity values fall back to all", () => {
   assert.equal(normalizeSeverityFilter("bogus"), "");
   assert.equal(normalizeSeverityFilter("all"), "");
   assert.equal(normalizeSeverityFilter("issues"), "issues");
+});
+
+test("level = machines whose worst problem is exactly that level (health bar segments)", () => {
+  assert.deepEqual(ids(filterMonitorRows(rows, { level: "critical", connectionOf: online })), [2]);
+  assert.deepEqual(ids(filterMonitorRows(rows, { level: "warning", connectionOf: online })), [3]);
+  assert.deepEqual(ids(filterMonitorRows(rows, { level: "info", connectionOf: online })), [4, 5]);
+  assert.deepEqual(ids(filterMonitorRows(rows, { level: "ok", connectionOf: online })), [1]);
+  assert.equal(normalizeLevelFilter("ok"), "ok");
+  assert.equal(normalizeLevelFilter("bogus"), "");
+  assert.deepEqual(ids(filterMonitorRows(rows, { level: "bogus", connectionOf: online })), [1, 2, 3, 4, 5]);
 });

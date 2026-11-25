@@ -19,6 +19,7 @@ import { confirmAction } from "@/app/_components/ui/confirm";
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { QR_SCANNER_MESSAGES, cameraAvailable, useQrScanner } from "@/app/_components/ui/use-qr-scanner";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 type Item = { itemId: number; assetId: number; number: string; name: string; status: "Pending" | "Found" | "Missing"; currentStatus: string };
 type WorkGroup = { id: number; workGroupName: string };
@@ -255,10 +256,15 @@ export function ScanCheckIn({ inspectionId, items, workGroups }: { inspectionId:
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
             <span className="text-xs font-medium text-[var(--muted)]">พบที่กลุ่มงาน (ใช้กับทุกรายการที่สแกนต่อจากนี้)</span>
-            <select value={foundGroup} onChange={(event) => setFoundGroup(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm">
-              <option value="">ตามทะเบียน (ไม่บันทึกที่ตั้งใหม่)</option>
-              {workGroups.map((group) => <option key={group.id} value={group.id}>{group.workGroupName}</option>)}
-            </select>
+            <WorkGroupSelect
+              value={foundGroup}
+              onChange={setFoundGroup}
+              emptyLabel="ตามทะเบียน (ไม่บันทึกที่ตั้งใหม่)"
+              workGroups={workGroups}
+              aria-label="พบที่กลุ่มงาน"
+              className="mt-1"
+              inputClassName="min-h-11 w-full truncate rounded-xl border border-[var(--line)] bg-white px-3 text-sm"
+            />
           </label>
           <label className="text-sm">
             <span className="text-xs font-medium text-[var(--muted)]">สภาพที่พบ</span>

@@ -16,11 +16,12 @@ import {
   agentConnectionState,
   agentOfflineThresholdMinutes,
   CONNECTION_LABELS,
+  isAgentOutdated,
   isConnectionState,
   isOsFamilyKey,
+  percentOf,
   osFamilyLabel,
   summarizeAgentFleet,
-  type AgentConnectionState,
 } from "@/lib/agent-monitor-summary";
 import { AGENT_LATEST_VERSION } from "@/lib/agent-payload";
 import { AGENT_LIFECYCLE_LABELS } from "@/lib/agent-uninstall";
@@ -39,37 +40,73 @@ import { hasPermission } from "@/lib/role-permissions";
 import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
 import { pageHref, paginate, readPage, readSort, sortHref, sortRows } from "@/lib/table-sort";
 
-import { filterMonitorRows, normalizeSeverityFilter } from "@/lib/agent-monitor-filter";
+import { filterMonitorRows, normalizeLevelFilter, normalizeSeverityFilter, type LevelFilter } from "@/lib/agent-monitor-filter";
+import { healthMix } from "@/lib/agent-monitor-overview";
 import { isMissingSchemaError } from "@/lib/schema-errors";
 
+import { formatRelativeThai } from "@/app/(main)/admin/settings/agent/_components/relative-time";
+
 import { FleetDashboard } from "./_components/fleet-dashboard";
+import { HEALTH_COLORS } from "./_components/palette";
+import { SegmentBar } from "./_components/segment-bar";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
-const TONE: Record<HealthSeverity, "danger" | "warning" | "info"> = { critical: "danger", warning: "warning", info: "info" };
-const CONNECTION_TONE: Record<AgentConnectionState, "success" | "danger" | "neutral"> = { online: "success", offline: "danger", never: "neutral" };
-const SEVERITY_FILTERS = [
+const nf = new Intl.NumberFormat("th-TH");
+const n = (value: number) => nf.format(value);
+
+const SEVERITY_STYLE: Record<HealthSeverity | "ok", { icon: "warning" | "info" | "check"; ring: string; label: string }> = {
+  critical: { icon: "warning", ring: "bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)] ring-[var(--state-danger-border)]", label: "วิกฤต" },
+  warning: { icon: "warning", ring: "bg-[var(--state-warning-bg)] text-[var(--state-warning-fg)] ring-[var(--state-warning-border)]", label: "ควรแก้ไข" },
+  info: { icon: "info", ring: "bg-[var(--state-info-bg)] text-[var(--state-info-fg)] ring-[var(--state-info-border)]", label: "แจ้งให้ทราบ" },
+  ok: { icon: "check", ring: "bg-[var(--state-success-bg)] text-[var(--state-success-fg)] ring-[var(--state-success-border)]", label: "ปกติ" },
+};
+const PILL: Record<HealthSeverity, string> = {
+  critical: "bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]",
+  warning: "bg-[var(--state-warning-bg)] text-[var(--state-warning-fg)]",
+  info: "bg-[var(--state-info-bg)] text-[var(--state-info-fg)]",
+};
+const SEVERITY_TABS = [
   { key: "", label: "ทุกเครื่อง" },
-  { key: "issues", label: "เฉพาะที่มีปัญหา" },
+  { key: "issues", label: "มีปัญหา" },
   { key: "warning", label: "วิกฤต + ควรแก้ไข" },
   { key: "critical", label: "วิกฤต" },
 ] as const;
+const LEVEL_LABELS: Record<Exclude<LevelFilter, "">, string> = { critical: "วิกฤต", warning: "ควรแก้ไข", info: "แจ้งให้ทราบ", ok: "ปกติ" };
+const ISSUES_SHOWN = 3;
 
 function DiskBar({ volume }: { volume: { mount: string; totalGb: number; freeGb: number } | null }) {
-  if (!volume) return <span className="text-xs text-[var(--muted)]">-</span>;
+  if (!volume || volume.totalGb <= 0) return <span className="text-xs text-[var(--muted)]">ไม่มีข้อมูล</span>;
   const usedPercent = Math.min(100, Math.max(0, 100 - (volume.freeGb / volume.totalGb) * 100));
-  const color = usedPercent >= 95 ? "bg-red-500" : usedPercent >= 90 ? "bg-amber-500" : "bg-emerald-500";
+  const color = usedPercent >= 95 ? HEALTH_COLORS.critical : usedPercent >= 90 ? HEALTH_COLORS.warning : HEALTH_COLORS.primaryLight;
   return (
-    <div className="min-w-[140px]">
-      <div className="flex justify-between text-xs">
-        <span className="font-medium">{volume.mount}</span>
-        <span className="text-[var(--muted)]">ว่าง {volume.freeGb.toLocaleString("th-TH", { maximumFractionDigits: 1 })} / {volume.totalGb.toLocaleString("th-TH", { maximumFractionDigits: 0 })} GB</span>
+    <div className="w-36">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="font-medium text-[var(--foreground)]">{volume.mount}</span>
+        <span className={`tabular-nums ${usedPercent >= 90 ? "font-semibold text-[var(--state-danger-fg)]" : "text-[var(--muted)]"}`}>{usedPercent.toFixed(0)}%</span>
       </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/10" role="img" aria-label={`ใช้ไป ${usedPercent.toFixed(0)}%`}>
-        <div className={`h-full ${color}`} style={{ width: `${usedPercent}%` }} />
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`ใช้ไป ${usedPercent.toFixed(0)}% ว่าง ${volume.freeGb.toLocaleString("th-TH", { maximumFractionDigits: 1 })} GB`}>
+        <div className="h-full rounded-full" style={{ width: `${usedPercent}%`, background: color }} />
       </div>
+      <p className="mt-1 text-[11px] tabular-nums text-[var(--muted)]">
+        ว่าง {volume.freeGb.toLocaleString("th-TH", { maximumFractionDigits: 1 })} / {volume.totalGb.toLocaleString("th-TH", { maximumFractionDigits: 0 })} GB
+      </p>
     </div>
+  );
+}
+
+/** Small removable chip for an active filter. */
+function FilterChip({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[var(--primary-soft-strong)] bg-[var(--primary-soft)] pl-2.5 pr-1.5 text-xs font-medium text-[var(--primary-text)] hover:bg-[var(--primary-soft-strong)]"
+    >
+      {label}
+      <AppIcon name="close" size={13} />
+      <span className="sr-only">ล้างตัวกรองนี้</span>
+    </Link>
   );
 }
 
@@ -88,6 +125,7 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
   const facilityId = facilityScopeId ?? (requestedFacility > 0 ? requestedFacility : undefined);
   // ค่าเริ่มต้นแสดงทุกเครื่อง (เดิมซ่อนเครื่องที่ปกติ ทำให้หน้าว่างเมื่อทุกเครื่องปกติ)
   const severity = normalizeSeverityFilter(one(params.severity));
+  const level = normalizeLevelFilter(one(params.level));
   const issue = one(params.issue) as HealthIssueCode | "";
   const query = one(params.q).trim().toLowerCase().slice(0, 100);
   const osParam = one(params.os);
@@ -134,7 +172,11 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
     ? (Object.entries(procurement.reasonCounts) as [ProcurementReason, number][]).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).slice(0, 6)
     : [];
 
-  const visibleRows = filterMonitorRows(summary.rows, { connectionOf, severity, issue, conn, os, query });
+  const baseFilters: Omit<Parameters<typeof filterMonitorRows>[1], "severity"> = { connectionOf, issue, conn, os, query, level };
+  const visibleRows = filterMonitorRows(summary.rows, { ...baseFilters, severity });
+  // Count per severity tab with every other active filter applied, so the numbers match what the tab shows.
+  const tabCounts = Object.fromEntries(SEVERITY_TABS.map((tab) => [tab.key, filterMonitorRows(summary.rows, { ...baseFilters, severity: tab.key }).length]));
+  const mix = healthMix(summary.rows);
 
   const sort = readSort(params, ["device", "disk", "issues", "lastSeen"]);
   const sorted = sortRows(visibleRows, sort, {
@@ -144,265 +186,375 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
     lastSeen: (row) => row.device.lastSeenAt,
   });
   const paged = paginate(sorted, readPage(params));
-  const th = (key: string, label: string, firstDir: "asc" | "desc" = "asc") => (
-    <SortableTh key={key} label={label} sortKey={key} sort={sort} className="px-4 py-3 font-medium" href={sortHref("/agent-monitor", params, key, sort, "", firstDir)} />
+  const th = (key: string, label: string, firstDir: "asc" | "desc" = "asc", className = "") => (
+    <SortableTh key={key} label={label} sortKey={key} sort={sort} className={`px-4 py-3 font-medium ${className}`} href={sortHref("/agent-monitor", params, key, sort, "", firstDir)} />
   );
 
   const linkWith = (patch: Record<string, string>) => {
     const next = new URLSearchParams();
-    const merged = { facility: facilityScopeId ? "" : String(facilityId ?? ""), severity, issue, q: query, os, conn, sort: sort?.key ?? "", dir: sort?.dir ?? "", ...patch };
+    const merged = { facility: facilityScopeId ? "" : String(facilityId ?? ""), severity, level, issue, q: query, os, conn, sort: sort?.key ?? "", dir: sort?.dir ?? "", ...patch };
     for (const [key, value] of Object.entries(merged)) if (value) next.set(key, value);
     const text = next.toString();
     return text ? `/agent-monitor?${text}` : "/agent-monitor";
   };
+  const nowMs = now.getTime();
+  const activeChips = [
+    level && { key: "level", label: `ระดับ: ${LEVEL_LABELS[level]}`, href: linkWith({ level: "", page: "" }) },
+    issue && { key: "issue", label: `ปัญหา: ${HEALTH_ISSUE_LABELS[issue] ?? issue}`, href: linkWith({ issue: "", page: "" }) },
+    os && { key: "os", label: osFamilyLabel(os), href: linkWith({ os: "", page: "" }) },
+    conn && { key: "conn", label: CONNECTION_LABELS[conn], href: linkWith({ conn: "", page: "" }) },
+  ].filter(Boolean) as { key: string; label: string; href: string }[];
+  const hasFilters = activeChips.length > 0 || Boolean(query) || Boolean(severity) || Boolean(facilityId && !facilityScopeId);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6">
-      <div>
-        <p className="text-xs font-semibold text-[var(--accent-strong)]">สุขภาพเครื่องคอมพิวเตอร์</p>
-        <h1 className="section-title mt-1 text-3xl font-semibold">สุขภาพเครื่องคอมพิวเตอร์</h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          ข้อมูลจาก ATACS Agent ที่ติดตั้งในเครื่อง (ส่งทุก 4 ชั่วโมงและตอนเปิดเครื่อง) ตารางเรียงจากปัญหาหนักที่สุด
-        </p>
-        <p className="mt-1 text-xs text-[var(--muted)]">ข้อมูล ณ {formatThaiDateTime(now)}</p>
-      </div>
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="section-title text-3xl font-semibold">สุขภาพเครื่องคอมพิวเตอร์</h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-[var(--muted)]">
+            ข้อมูลจาก ATACS Agent ที่ติดตั้งในเครื่อง ส่งทุก 4 ชั่วโมงและทุกครั้งที่เปิดเครื่อง
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
+            <AppIcon name="refresh" size={13} /> ข้อมูล ณ {formatThaiDateTime(now)}
+          </span>
+          <Link href="/agent-download" className="secondary-action action-sm gap-1.5">
+            <AppIcon name="download" size={15} /> ดาวน์โหลด Agent
+          </Link>
+        </div>
+      </header>
 
-      {dbError && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{dbError}</div>}
+      {dbError && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] px-4 py-3 text-sm text-[var(--state-warning-fg)]">
+          <AppIcon name="warning" size={16} className="mt-0.5 shrink-0" /> {dbError}
+        </p>
+      )}
 
       {!dbError && summary.total === 0 ? (
-        <section className="glass-panel rounded-2xl px-5 py-10 text-center">
-          <h2 className="text-base font-semibold">ยังไม่มีเครื่องที่ติดตั้ง Agent{facilityId && !facilityScopeId ? "ในหน่วยงานนี้" : ""}</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">ติดตั้ง ATACS Agent ในเครื่องคอมพิวเตอร์ของหน่วยงาน แล้วข้อมูลสุขภาพเครื่องจะแสดงที่หน้านี้</p>
-          <Link href="/agent-download" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:opacity-90">
-            ดาวน์โหลด Agent
+        <section className="flex flex-col items-center rounded-2xl border border-[var(--line)] bg-white px-5 py-14 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
+            <AppIcon name="monitor" size={26} />
+          </span>
+          <h2 className="mt-4 text-lg font-semibold">ยังไม่มีเครื่องที่ติดตั้ง Agent{facilityId && !facilityScopeId ? " ในหน่วยงานนี้" : ""}</h2>
+          <p className="mt-1 max-w-md text-sm text-[var(--muted)]">
+            ติดตั้ง ATACS Agent ในเครื่องคอมพิวเตอร์ของหน่วยงาน แล้วสถานะดิสก์ แอนตี้ไวรัส Windows Update และการ Activate จะแสดงที่หน้านี้
+          </p>
+          <Link href="/agent-download" className="primary-action mt-5 gap-2">
+            <AppIcon name="download" size={16} /> ดาวน์โหลด Agent
           </Link>
         </section>
       ) : summary.total > 0 ? (
         <FleetDashboard
           fleet={fleet}
-          critical={summary.critical}
+          mix={mix}
+          issueCounts={summary.issueCounts}
           latestVersion={AGENT_LATEST_VERSION}
           offlineMinutes={offlineMinutes}
           activeOs={os}
           activeConnection={conn}
+          activeLevel={level}
+          activeIssue={issue}
           showFacilities={!facilityScopeId && !facilityId}
           linkWith={linkWith}
         />
       ) : null}
 
-      {fleet.retired > 0 && (
-        <p className="text-xs text-[var(--muted)]">
-          ไม่นับ {fleet.retired.toLocaleString("th-TH")} เครื่องที่ถอนการติดตั้งหรือลบออกจากระบบแล้ว
-          {fleet.uninstallPending > 0 ? ` · รอถอนการติดตั้ง ${fleet.uninstallPending.toLocaleString("th-TH")} เครื่อง (ยังนับรวม)` : ""}
-          {" "}— จัดการได้ที่ <Link href="/admin/settings/agent" className="font-medium text-[var(--primary)] hover:underline">ตั้งค่าระบบ › Agent</Link>
+      {summary.total > 0 && summary.withHealthData < summary.total && (
+        <p className="flex items-start gap-2 rounded-xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
+          <AppIcon name="info" size={16} className="mt-0.5 shrink-0" />
+          <span>
+            {n(summary.total - summary.withHealthData)} เครื่องยังใช้ Agent รุ่นเก่า จึงตรวจได้เฉพาะพื้นที่ดิสก์รวม รุ่น OS และ RAM —
+            ติดตั้ง Agent ใหม่เพื่อดูไดรฟ์รายตัว สถานะฮาร์ดดิสก์ แอนตี้ไวรัส Windows Update และการ Activate
+          </span>
         </p>
       )}
 
-      {summary.total > 0 && summary.withHealthData < summary.total && (
-        <p className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-          มี {(summary.total - summary.withHealthData).toLocaleString("th-TH")} เครื่องที่ยังใช้ Agent รุ่นเก่า ระบบตรวจได้เฉพาะพื้นที่ดิสก์รวม รุ่น OS และ RAM
-          — ติดตั้ง Agent ใหม่จากเมนูดาวน์โหลด Agent เพื่อดูไดรฟ์รายตัว สถานะฮาร์ดดิสก์ แอนตี้ไวรัส Windows Update และการ Activate
-          (ผู้ดูแลระบบต้องรัน database/add_agent_health.sql ก่อน)
-        </p>
+      {summary.total > 0 && (
+        <section id="devices" aria-labelledby="devices-heading" className="scroll-mt-24 overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
+          <div className="flex flex-col gap-3 border-b border-[var(--line)] px-4 pb-3 pt-4 sm:px-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="devices-heading" className="text-base font-semibold text-[var(--foreground)]">
+                รายการเครื่อง <span className="text-sm font-normal text-[var(--muted)]">· แสดง {n(visibleRows.length)} จาก {n(summary.total)} เครื่อง</span>
+              </h2>
+              <p className="text-xs text-[var(--muted)]">เรียงจากปัญหาหนักที่สุด</p>
+            </div>
+
+            <nav aria-label="กรองตามระดับปัญหา" className="-mx-1 flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+              {SEVERITY_TABS.map((tab) => {
+                const active = severity === tab.key;
+                return (
+                  <Link
+                    key={tab.key || "all"}
+                    href={`${linkWith({ severity: tab.key, page: "" })}#devices`}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${
+                      active ? "bg-[var(--primary)] font-semibold text-white" : "text-[var(--muted)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]"
+                    }`}
+                  >
+                    {tab.label}
+                    <span className={`rounded-md px-1.5 text-xs tabular-nums ${active ? "bg-white/20" : "bg-slate-100 text-[var(--foreground)]"}`}>{n(tabCounts[tab.key] ?? 0)}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <form method="GET" action="#devices" className="flex flex-wrap items-center gap-2">
+              <label className="relative min-w-[220px] flex-1">
+                <span className="sr-only">ค้นหาเครื่อง</span>
+                <AppIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+                <input name="q" defaultValue={query} placeholder="ค้นหาชื่อเครื่อง ผู้ใช้ เลขทะเบียน รุ่น" className="filter-control w-full" style={{ paddingLeft: "2.25rem" }} />
+              </label>
+              {!facilityScopeId && (
+                <FacilitySelect
+                  id="monitor-facility"
+                  name="facility"
+                  aria-label="หน่วยงาน"
+                  emptyLabel="ทุกหน่วยงาน"
+                  defaultValue={String(facilityId ?? "")}
+                  className="w-full sm:w-64"
+                  facilities={facilities.map((facility) => ({ id: facility.id, name: facility.facility_name, typecode: facility.typecode, districtName: facility.district_name }))}
+                />
+              )}
+              {severity && <input type="hidden" name="severity" value={severity} />}
+              {level && <input type="hidden" name="level" value={level} />}
+              {issue && <input type="hidden" name="issue" value={issue} />}
+              {os && <input type="hidden" name="os" value={os} />}
+              {conn && <input type="hidden" name="conn" value={conn} />}
+              {sort && <input type="hidden" name="sort" value={sort.key} />}
+              {sort && <input type="hidden" name="dir" value={sort.dir} />}
+              <button type="submit" className="primary-action action-sm">ค้นหา</button>
+              {hasFilters && (
+                <Link href="/agent-monitor#devices" className="inline-flex min-h-9 items-center px-2 text-sm text-[var(--muted)] hover:text-[var(--primary-text)] hover:underline">
+                  ล้างทั้งหมด
+                </Link>
+              )}
+            </form>
+
+            {activeChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-[var(--muted)]">ตัวกรอง:</span>
+                {activeChips.map((chip) => <FilterChip key={chip.key} href={`${chip.href}#devices`} label={chip.label} />)}
+              </div>
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead className="bg-slate-50 text-left text-xs text-[var(--muted)]">
+                <tr>
+                  <th className="w-14 px-4 py-3 font-medium"><span className="sr-only">สถานะ</span></th>
+                  {th("device", "เครื่อง", "asc", "pl-0")}
+                  {th("disk", "ไดรฟ์ระบบ", "desc")}
+                  {th("issues", "ปัญหาที่พบ", "desc")}
+                  {th("lastSeen", "การเชื่อมต่อ", "desc")}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--line)]">
+                {visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center">
+                      <p className="text-sm font-medium text-[var(--foreground)]">ไม่พบเครื่องตามเงื่อนไขที่เลือก</p>
+                      <Link href="/agent-monitor#devices" className="mt-1 inline-block text-sm font-medium text-[var(--primary-text)] hover:underline">แสดงทุกเครื่อง</Link>
+                    </td>
+                  </tr>
+                ) : (
+                  paged.rows.map((row) => {
+                    const state = connectionOf.get(row.device.id) ?? "never";
+                    const style = SEVERITY_STYLE[row.worst ?? "ok"];
+                    const extra = row.issues.length - ISSUES_SHOWN;
+                    const outdated = isAgentOutdated(row.device.agentVersion, AGENT_LATEST_VERSION);
+                    const issueItem = (item: (typeof row.issues)[number], key: string) => (
+                      <li key={key} className="flex items-start gap-2">
+                        <span className={`mt-px shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${PILL[item.severity]}`}>{SEVERITY_LABELS[item.severity]}</span>
+                        <span className="min-w-0">
+                          <span className="font-medium text-[var(--foreground)]">{item.title}</span>
+                          <span className="block text-xs leading-snug text-[var(--muted)]">{item.detail}</span>
+                        </span>
+                      </li>
+                    );
+                    return (
+                      <tr key={row.device.id} className="align-top transition-colors hover:bg-slate-50/70">
+                        <td className="px-4 py-3.5">
+                          <span className={`grid h-8 w-8 place-items-center rounded-full ring-1 ${style.ring}`} title={style.label}>
+                            <AppIcon name={style.icon} size={16} />
+                            <span className="sr-only">{style.label}</span>
+                          </span>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-semibold text-[var(--foreground)]">{row.device.hostname ?? `Device #${row.device.id}`}</span>
+                            {row.device.linkedAssetId && (
+                              <Link href={`/assets/${row.device.linkedAssetId}`} className="rounded-md bg-[var(--primary-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary-text)] hover:underline">
+                                {row.device.linkedAssetRegistrationNo ?? "ดูทะเบียน"}
+                              </Link>
+                            )}
+                            {row.device.uninstallRequestedAt && (
+                              <StatusBadge tone="warning" className="text-[10px]">{AGENT_LIFECYCLE_LABELS["uninstall-pending"]}</StatusBadge>
+                            )}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--muted)]">{[row.device.manufacturerModel, row.device.operatingSystem].filter(Boolean).join(" · ") || "-"}</p>
+                          <p className="text-xs text-[var(--muted)]">
+                            {[row.device.facilityName, row.device.currentUser && `ผู้ใช้ ${row.device.currentUser}`, row.device.ramMb && `RAM ${(row.device.ramMb / 1024).toFixed(0)} GB`].filter(Boolean).join(" · ")}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5"><DiskBar volume={row.volume} /></td>
+                        <td className="px-4 py-3.5">
+                          {row.issues.length === 0 ? (
+                            <span className="inline-flex items-center gap-1.5 text-sm text-[var(--state-success-fg)]"><AppIcon name="check" size={15} /> ไม่พบปัญหา</span>
+                          ) : (
+                            <>
+                              <ul className="space-y-2">{row.issues.slice(0, ISSUES_SHOWN).map((item, i) => issueItem(item, `${item.code}-${i}`))}</ul>
+                              {extra > 0 && (
+                                <details className="group mt-2">
+                                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-[var(--primary-text)] hover:underline">
+                                    <AppIcon name="chevron-down" size={13} className="transition-transform group-open:rotate-180" /> อีก {n(extra)} รายการ
+                                  </summary>
+                                  <ul className="mt-2 space-y-2">{row.issues.slice(ISSUES_SHOWN).map((item, i) => issueItem(item, `${item.code}-x${i}`))}</ul>
+                                </details>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs">
+                          <span className={`inline-flex items-center gap-1.5 font-medium ${state === "online" ? "text-[var(--state-success-fg)]" : state === "offline" ? "text-[var(--state-danger-fg)]" : "text-[var(--muted)]"}`}>
+                            <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: state === "online" ? HEALTH_COLORS.ok : state === "offline" ? HEALTH_COLORS.offline : HEALTH_COLORS.never }} />
+                            {CONNECTION_LABELS[state]}
+                          </span>
+                          <span className="mt-1 block text-[var(--foreground)]" title={row.device.lastSeenAt ? formatThaiDateTime(row.device.lastSeenAt) : undefined}>
+                            {formatRelativeThai(row.device.lastSeenAt, nowMs)}
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[var(--muted)]">
+                            Agent {row.device.agentVersion ?? "-"}
+                            {outdated && <span className="rounded bg-[var(--state-warning-bg)] px-1 text-[10px] font-semibold text-[var(--state-warning-fg)]">รุ่นเก่า</span>}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          {/* Phones: one card per machine (the table needs ~900px) */}
+          <ul className="divide-y divide-[var(--line)] md:hidden">
+            {visibleRows.length === 0 ? (
+              <li className="px-4 py-10 text-center">
+                <p className="text-sm font-medium text-[var(--foreground)]">ไม่พบเครื่องตามเงื่อนไขที่เลือก</p>
+                <Link href="/agent-monitor#devices" className="mt-1 inline-block text-sm font-medium text-[var(--primary-text)] hover:underline">แสดงทุกเครื่อง</Link>
+              </li>
+            ) : (
+              paged.rows.map((row) => {
+                const state = connectionOf.get(row.device.id) ?? "never";
+                const style = SEVERITY_STYLE[row.worst ?? "ok"];
+                return (
+                  <li key={row.device.id} className="px-4 py-3.5">
+                    <div className="flex items-start gap-3">
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ring-1 ${style.ring}`} title={style.label}>
+                        <AppIcon name={style.icon} size={16} />
+                        <span className="sr-only">{style.label}</span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate font-semibold text-[var(--foreground)]">{row.device.hostname ?? `Device #${row.device.id}`}</span>
+                          <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium ${state === "online" ? "text-[var(--state-success-fg)]" : state === "offline" ? "text-[var(--state-danger-fg)]" : "text-[var(--muted)]"}`}>
+                            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: state === "online" ? HEALTH_COLORS.ok : state === "offline" ? HEALTH_COLORS.offline : HEALTH_COLORS.never }} />
+                            {formatRelativeThai(row.device.lastSeenAt, nowMs)}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-[var(--muted)]">{[row.device.facilityName, row.device.operatingSystem].filter(Boolean).join(" · ")}</p>
+                        {row.issues.length === 0 ? (
+                          <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-[var(--state-success-fg)]"><AppIcon name="check" size={13} /> ไม่พบปัญหา</p>
+                        ) : (
+                          <ul className="mt-2 space-y-1">
+                            {row.issues.slice(0, ISSUES_SHOWN).map((item, i) => (
+                              <li key={`${item.code}-${i}`} className="flex items-start gap-1.5 text-xs">
+                                <span className={`shrink-0 whitespace-nowrap rounded px-1 py-px text-[10px] font-semibold ${PILL[item.severity]}`}>{SEVERITY_LABELS[item.severity]}</span>
+                                <span className="text-[var(--foreground)]">{item.title}</span>
+                              </li>
+                            ))}
+                            {row.issues.length > ISSUES_SHOWN && <li className="text-xs text-[var(--muted)]">และอีก {n(row.issues.length - ISSUES_SHOWN)} รายการ</li>}
+                          </ul>
+                        )}
+                        {row.volume && row.volume.totalGb > 0 && <div className="mt-2.5"><DiskBar volume={row.volume} /></div>}
+                        {row.device.linkedAssetId && (
+                          <Link href={`/assets/${row.device.linkedAssetId}`} className="mt-2 inline-flex min-h-8 items-center text-xs font-semibold text-[var(--primary-text)] hover:underline">
+                            ทะเบียน {row.device.linkedAssetRegistrationNo ?? ""} ›
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+          <TablePagination {...paged} hrefFor={(page) => pageHref("/agent-monitor", params, page)} label="แบ่งหน้ารายการเครื่อง" className="border-t border-[var(--line)]" />
+        </section>
       )}
 
       {procurement && (
-        <section className="glass-panel rounded-2xl p-5" aria-labelledby="procurement-heading">
+        <section className="rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6" aria-labelledby="procurement-heading">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id="procurement-heading" className="text-sm font-semibold">
-                รายงานประกอบการพิจารณาจัดซื้อคอมพิวเตอร์ ปีงบประมาณ {fiscalYearOf(todayBangkok()) + 1}
+            <div className="min-w-0">
+              <h2 id="procurement-heading" className="text-base font-semibold text-[var(--foreground)]">
+                ข้อเสนอการจัดซื้อคอมพิวเตอร์ ปีงบประมาณ {fiscalYearOf(todayBangkok()) + 1}
               </h2>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                ประเมินจากสเปกจริง (CPU รองรับ Windows 11, RAM, SSD/HDD, สถานะดิสก์, ระบบปฏิบัติการ) ร่วมกับอายุและประวัติซ่อมในทะเบียน — เป็นข้อเสนอเบื้องต้นให้คณะกรรมการพิจารณา
+              <p className="mt-0.5 max-w-3xl text-xs text-[var(--muted)]">
+                ประเมินจากสเปกจริง (CPU รองรับ Windows 11, RAM, SSD/HDD, สถานะดิสก์, ระบบปฏิบัติการ) ร่วมกับอายุและประวัติซ่อมในทะเบียน — ข้อเสนอเบื้องต้นให้คณะกรรมการพิจารณา
               </p>
             </div>
-            <a href={procurementHref} className="secondary-action shrink-0 gap-2">
-              <AppIcon name="download" className="h-4 w-4" /> ดาวน์โหลดรายงาน Excel
+            <a href={procurementHref} className="secondary-action action-sm shrink-0 gap-1.5">
+              <AppIcon name="download" size={15} /> ดาวน์โหลด Excel
             </a>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-4">
-            {(["replace", "upgrade", "keep"] as const).map((decision) => (
-              <div key={decision} className="rounded-xl border border-black/6 bg-white/70 p-4">
-                <p className="text-xs text-[var(--muted)]">{PROCUREMENT_DECISION_LABELS[decision]}</p>
-                <p className={`mt-1 text-2xl font-bold ${decision === "replace" ? "text-rose-600" : decision === "upgrade" ? "text-amber-600" : "text-emerald-700"}`}>
-                  {procurement.counts[decision].toLocaleString("th-TH")}
-                </p>
-              </div>
-            ))}
-            <div className="rounded-xl border border-black/6 bg-white/70 p-4">
-              <p className="text-xs text-[var(--muted)]">พร้อม Windows 11</p>
-              <p className="mt-1 text-2xl font-bold text-slate-700">{procurement.win11Ready.toLocaleString("th-TH")}</p>
-              <p className="mt-0.5 text-xs text-[var(--muted)]">จาก {procurement.total.toLocaleString("th-TH")} เครื่อง</p>
+          <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <SegmentBar
+              size="lg"
+              title="ผลการประเมิน"
+              caption={`${n(procurement.total)} เครื่อง`}
+              segments={[
+                { key: "replace", label: PROCUREMENT_DECISION_LABELS.replace, count: procurement.counts.replace, color: HEALTH_COLORS.critical },
+                { key: "upgrade", label: PROCUREMENT_DECISION_LABELS.upgrade, count: procurement.counts.upgrade, color: HEALTH_COLORS.warning },
+                { key: "keep", label: PROCUREMENT_DECISION_LABELS.keep, count: procurement.counts.keep, color: HEALTH_COLORS.ok },
+              ]}
+            />
+            <div className="flex items-center gap-4 rounded-xl bg-slate-50 px-4 py-3">
+              <span className="text-3xl font-semibold tabular-nums text-[var(--foreground)]">{n(procurement.win11Ready)}</span>
+              <span className="text-sm text-[var(--muted)]">
+                เครื่องพร้อม Windows 11
+                <span className="block text-xs">จาก {n(procurement.total)} เครื่อง ({percentOf(procurement.win11Ready, procurement.total)}%)</span>
+              </span>
             </div>
           </div>
           {topReasons.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2 text-xs">
-              {topReasons.map(([reason, count]) => (
-                <li key={reason} className="rounded-full border border-black/10 bg-white/70 px-3 py-1">
-                  {PROCUREMENT_REASON_LABELS[reason]} <span className="font-semibold">{count.toLocaleString("th-TH")}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold text-[var(--muted)]">เหตุผลหลัก</h3>
+              <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                {topReasons.map(([reason, count]) => (
+                  <li key={reason} className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-[var(--foreground)]">
+                    {PROCUREMENT_REASON_LABELS[reason]} <span className="font-semibold tabular-nums">{n(count)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {procurement.unlinked > 0 && (
-            <p className="mt-3 text-xs text-amber-800">
-              {procurement.unlinked.toLocaleString("th-TH")} เครื่องยังไม่ได้ผูกกับทะเบียนครุภัณฑ์ จึงประเมินได้จากสเปกเท่านั้น (ไม่มีอายุ ค่าเสื่อม และประวัติซ่อม)
+            <p className="mt-4 flex items-start gap-1.5 text-xs text-[var(--state-warning-fg)]">
+              <AppIcon name="info" size={14} className="mt-px shrink-0" />
+              {n(procurement.unlinked)} เครื่องยังไม่ได้ผูกกับทะเบียนครุภัณฑ์ จึงประเมินจากสเปกอย่างเดียว (ไม่มีอายุ ค่าเสื่อม และประวัติซ่อม)
             </p>
           )}
         </section>
       )}
 
-      {summary.issueCounts.length > 0 && (
-        <section className="glass-panel rounded-2xl p-5">
-          <h2 className="text-sm font-semibold">ปัญหาที่พบ (จำนวนเครื่อง)</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={linkWith({ issue: "" })} className={`rounded-full border px-3 py-1 text-xs font-medium ${!issue ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-black/10 bg-white/70"}`}>
-              ทั้งหมด
-            </Link>
-            {summary.issueCounts.map((item) => (
-              <Link
-                key={item.code}
-                href={linkWith({ issue: item.code, severity: "all" })}
-                className={`rounded-full border px-3 py-1 text-xs font-medium ${issue === item.code ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "border-black/10 bg-white/70"}`}
-              >
-                {item.label} <span className={item.critical ? "text-red-600" : item.warning ? "text-amber-700" : "text-[var(--muted)]"}>{item.total.toLocaleString("th-TH")}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {fleet.retired > 0 && (
+        <p className="text-xs text-[var(--muted)]">
+          ไม่นับ {n(fleet.retired)} เครื่องที่ถอนการติดตั้งหรือลบออกจากระบบแล้ว
+          {fleet.uninstallPending > 0 ? ` · รอถอนการติดตั้ง ${n(fleet.uninstallPending)} เครื่อง (ยังนับรวม)` : ""}
+          {" "}— จัดการได้ที่ <Link href="/admin/settings/agent" className="font-medium text-[var(--primary-text)] hover:underline">ตั้งค่าระบบ › Agent</Link>
+        </p>
       )}
-
-      <form method="GET" className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl p-4">
-        {!facilityScopeId && (
-          <div className="min-w-[240px] text-sm">
-            <label htmlFor="monitor-facility" className="block text-xs text-[var(--muted)]">หน่วยงาน</label>
-            <FacilitySelect
-              id="monitor-facility"
-              name="facility"
-              emptyLabel="ทุกหน่วยงาน"
-              defaultValue={String(facilityId ?? "")}
-              className="mt-1"
-              facilities={facilities.map((facility) => ({ id: facility.id, name: facility.facility_name, typecode: facility.typecode, districtName: facility.district_name }))}
-            />
-          </div>
-        )}
-        <label className="text-sm">
-          <span className="block text-xs text-[var(--muted)]">ระดับ</span>
-          <select name="severity" defaultValue={severity} className="mt-1 rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm">
-            {SEVERITY_FILTERS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select>
-        </label>
-        <label className="min-w-[200px] flex-1 text-sm">
-          <span className="block text-xs text-[var(--muted)]">ค้นหา</span>
-          <input name="q" defaultValue={query} placeholder="ชื่อเครื่อง ผู้ใช้ เลขทะเบียน รุ่น" className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm" />
-        </label>
-        {issue && <input type="hidden" name="issue" value={issue} />}
-        {os && <input type="hidden" name="os" value={os} />}
-        {conn && <input type="hidden" name="conn" value={conn} />}
-        {sort && <input type="hidden" name="sort" value={sort.key} />}
-        {sort && <input type="hidden" name="dir" value={sort.dir} />}
-        <button type="submit" className="rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">กรอง</button>
-        <Link href="/agent-monitor" className="px-2 py-2 text-sm text-[var(--muted)] hover:underline">ล้าง</Link>
-      </form>
-
-      <section className="glass-panel overflow-hidden rounded-2xl">
-        <div className="border-b border-black/6 px-5 py-3 text-sm text-[var(--muted)]">
-          แสดง {visibleRows.length.toLocaleString("th-TH")} จาก {summary.total.toLocaleString("th-TH")} เครื่อง
-          {issue ? ` · ปัญหา: ${HEALTH_ISSUE_LABELS[issue] ?? issue}` : ""}
-          {os && (
-            <Link href={linkWith({ os: "" })} className="ml-2 inline-flex items-center gap-1 rounded-full border border-[var(--primary-soft-strong)] bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--primary-text)] hover:underline">
-              {osFamilyLabel(os)} <span aria-hidden>×</span><span className="sr-only">ล้างตัวกรองระบบปฏิบัติการ</span>
-            </Link>
-          )}
-          {conn && (
-            <Link href={linkWith({ conn: "" })} className="ml-2 inline-flex items-center gap-1 rounded-full border border-[var(--primary-soft-strong)] bg-[var(--primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--primary-text)] hover:underline">
-              {CONNECTION_LABELS[conn]} <span aria-hidden>×</span><span className="sr-only">ล้างตัวกรองสถานะการเชื่อมต่อ</span>
-            </Link>
-          )}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-sm">
-            <thead className="bg-black/[0.03] text-left text-xs text-[var(--muted)]">
-              <tr>
-                <th className="w-12 px-4 py-3 text-center">ลำดับ</th>
-                {th("device", "เครื่อง")}
-                {th("disk", "ไดรฟ์ระบบ", "desc")}
-                {th("issues", "ปัญหาที่พบ", "desc")}
-                {th("lastSeen", "ส่งข้อมูลล่าสุด", "desc")}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-[var(--muted)]">
-                    {summary.total === 0 ? (
-                      "ยังไม่มีเครื่องที่ติดตั้ง Agent"
-                    ) : (
-                      <>
-                        ไม่พบเครื่องตามเงื่อนไขที่เลือก{" "}
-                        <Link href="/agent-monitor" className="font-medium text-[var(--primary)] hover:underline">แสดงทุกเครื่อง</Link>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                paged.rows.map((row, index) => (
-                  <tr key={row.device.id} className="border-t border-black/5 align-top">
-                    <td className="px-4 py-3 text-center tabular-nums text-[var(--muted)]">{(paged.start + index).toLocaleString("th-TH")}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold">{row.device.hostname ?? `Device #${row.device.id}`}</p>
-                      <p className="text-xs text-[var(--muted)]">
-                        {[row.device.manufacturerModel, row.device.operatingSystem].filter(Boolean).join(" · ") || "-"}
-                      </p>
-                      <p className="text-xs text-[var(--muted)]">
-                        {row.device.facilityName}
-                        {row.device.currentUser ? ` · ผู้ใช้ ${row.device.currentUser}` : ""}
-                        {row.device.ramMb ? ` · RAM ${(row.device.ramMb / 1024).toFixed(0)} GB` : ""}
-                      </p>
-                      {row.device.uninstallRequestedAt && (
-                        <StatusBadge tone="warning" className="mt-1 text-[10px]">{AGENT_LIFECYCLE_LABELS["uninstall-pending"]}</StatusBadge>
-                      )}
-                      {row.device.linkedAssetId && (
-                        <Link href={`/assets/${row.device.linkedAssetId}`} className="text-xs font-semibold text-[var(--primary)] hover:underline">
-                          {row.device.linkedAssetRegistrationNo ?? "ดูทะเบียน"}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-4 py-3"><DiskBar volume={row.volume} /></td>
-                    <td className="px-4 py-3">
-                      {row.issues.length === 0 ? (
-                        <StatusBadge tone="success">ปกติ</StatusBadge>
-                      ) : (
-                        <ul className="space-y-1.5">
-                          {row.issues.map((item, itemIndex) => (
-                            <li key={`${item.code}-${itemIndex}`} className="flex flex-wrap items-start gap-2">
-                              <StatusBadge tone={TONE[item.severity]} className="shrink-0 text-[10px]">{SEVERITY_LABELS[item.severity]}</StatusBadge>
-                              <span>
-                                <span className="font-medium">{item.title}</span>
-                                <span className="block text-xs text-[var(--muted)]">{item.detail}</span>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
-                      {(() => {
-                        const state = connectionOf.get(row.device.id) ?? "never";
-                        return <StatusBadge tone={CONNECTION_TONE[state]} className="mb-1 text-[10px]">{CONNECTION_LABELS[state]}</StatusBadge>;
-                      })()}
-                      <span className="block">{row.device.lastSeenAt ? formatThaiDateTime(row.device.lastSeenAt) : "-"}</span>
-                      <span className="block">Agent {row.device.agentVersion ?? "-"}</span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        <TablePagination {...paged} hrefFor={(page) => pageHref("/agent-monitor", params, page)} label="แบ่งหน้ารายการเครื่อง" className="border-t border-black/6" />
-      </section>
     </div>
   );
 }

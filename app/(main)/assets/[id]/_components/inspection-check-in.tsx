@@ -6,6 +6,7 @@ import { assetStatusLabel } from "@/lib/asset-status";
 import { formatThaiDateTime } from "@/lib/date-format";
 import type { OpenInspectionForAsset } from "@/lib/inspection";
 import { SubmitButton } from "@/app/_components/ui/submit-button";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 const OPTIONS = [
   { value: "Active", label: "พบ · ใช้งานได้", className: "bg-emerald-600 text-white hover:bg-emerald-700" },
@@ -58,12 +59,14 @@ export function InspectionCheckIn({ assetId, rounds, justChecked, placement }: {
             {done && round.checkedAt && <p className="text-xs text-[var(--muted)]">ตรวจล่าสุด {formatThaiDateTime(round.checkedAt)}{round.checkedBy ? ` โดย ${round.checkedBy}` : ""} · กดอีกครั้งเพื่อแก้ไข</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-xs text-[var(--muted)]">พบที่กลุ่มงาน
-                <select name="foundWorkGroupId" defaultValue={String(round.foundWorkGroupId ?? placement.workGroupId ?? "")} className={field}>
-                  <option value="">ไม่ระบุกลุ่มงาน</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>{group.workGroupName}{group.id === placement.workGroupId ? " (ตามทะเบียน)" : ""}</option>
-                  ))}
-                </select>
+                <WorkGroupSelect
+                  name="foundWorkGroupId"
+                  defaultValue={String(round.foundWorkGroupId ?? placement.workGroupId ?? "")}
+                  emptyLabel="ไม่ระบุกลุ่มงาน"
+                  workGroups={groups}
+                  registeredId={placement.workGroupId}
+                  inputClassName={`${field} truncate`}
+                />
               </label>
               <label className="block text-xs text-[var(--muted)]">ที่ตั้งที่พบ (กรอกเมื่อต่างจากทะเบียน)
                 <input name="foundLocation" maxLength={255} defaultValue={round.foundLocation} className={field} placeholder={placement.locationDetail || "เช่น ห้อง 205 ชั้น 2"} />

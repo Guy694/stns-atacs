@@ -25,6 +25,7 @@ import { listFacilityWorkGroups } from "@/lib/facility-work-groups";
 import { hasPermission } from "@/lib/role-permissions";
 import { withBasePath } from "@/lib/base-path";
 import { SubmitButton } from "@/app/_components/ui/submit-button";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 type InspectionDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -98,18 +99,17 @@ function InspectionItemForm({ item, canMutate, workGroups }: { item: InspectionI
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
-        <select
+        <WorkGroupSelect
           name="foundWorkGroupId"
           defaultValue={String(item.foundWorkGroupId ?? registeredGroupId ?? "")}
           aria-label="พบที่กลุ่มงาน"
           title="พบที่กลุ่มงาน (ค่าเริ่มต้นตามทะเบียน)"
-          className="min-h-10 min-w-0 rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
-        >
-          <option value="">ไม่ระบุกลุ่มงาน</option>
-          {groups.map((group) => (
-            <option key={group.id} value={group.id}>{group.workGroupName}{group.id === item.workGroupId ? " (ทะเบียน)" : ""}</option>
-          ))}
-        </select>
+          emptyLabel="ไม่ระบุกลุ่มงาน"
+          workGroups={groups}
+          registeredId={item.workGroupId}
+          registeredHint="ทะเบียน"
+          inputClassName="min-h-10 w-full min-w-0 truncate rounded-xl border border-black/10 bg-white/85 py-2 text-xs outline-none focus:border-[var(--accent)]"
+        />
         <input type="hidden" name="foundLocation" value={item.foundLocation} />
         <input
           name="conditionNote"
@@ -416,10 +416,14 @@ export default async function InspectionDetailPage({ params, searchParams }: Ins
             </select>
           </label>
           <label className="min-w-0 text-xs font-medium">ใช้ประจำที่ (กลุ่มงาน)
-            <select name="location" defaultValue={itemFilters.location} className={filterControl}>
-              <option value="">ทุกกลุ่มงาน</option>
-              {filterOptions.locations.map((option) => <option key={option.value} value={option.value}>{option.label} ({option.count})</option>)}
-            </select>
+            <WorkGroupSelect
+              name="location"
+              defaultValue={itemFilters.location}
+              emptyLabel="ทุกกลุ่มงาน"
+              workGroups={filterOptions.locations.map((option) => ({ id: option.value, workGroupName: option.label, count: option.count }))}
+              aria-label="ใช้ประจำที่ (กลุ่มงาน)"
+              inputClassName={`${filterControl} truncate`}
+            />
           </label>
           <label className="min-w-0 text-xs font-medium">ผลตรวจ
             <select name="result" defaultValue={itemFilters.result} className={filterControl}>

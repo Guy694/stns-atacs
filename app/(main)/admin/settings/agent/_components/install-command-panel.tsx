@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { AppIcon } from "@/app/_components/ui/icon";
 import type { InstallCommandAction, InstallOsChoice } from "@/app/(main)/admin/settings/agent/types";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 export type InstallFacilityOption = {
   id: number;
@@ -136,19 +137,16 @@ export function InstallCommandPanel({ facilities, workGroups, getCommand, manage
         <div className="min-w-0">
           <label htmlFor={`${fieldId}-group`} className="block text-sm font-medium">กลุ่มงาน</label>
           {needsWorkGroup ? (
-            <select
+            <WorkGroupSelect
               id={`${fieldId}-group`}
               value={workGroupId}
-              onChange={(event) => setWorkGroupId(event.target.value)}
+              onChange={setWorkGroupId}
               required
               disabled={facilityWorkGroups.length === 0}
-              className="filter-control mt-1 w-full"
-            >
-              <option value="">{facilityWorkGroups.length > 0 ? "— เลือกกลุ่มงาน —" : "ยังไม่มีกลุ่มงานในหน่วยงานนี้"}</option>
-              {facilityWorkGroups.map((group) => (
-                <option key={group.id} value={group.id}>{group.workGroupName}</option>
-              ))}
-            </select>
+              workGroups={facilityWorkGroups}
+              placeholder={facilityWorkGroups.length > 0 ? "พิมพ์ค้นหากลุ่มงาน…" : "ยังไม่มีกลุ่มงานในหน่วยงานนี้"}
+              className="mt-1"
+            />
           ) : (
             <p id={`${fieldId}-group`} className="mt-1 flex min-h-9 items-center rounded-[0.625rem] border border-dashed border-[var(--line)] px-3 text-[0.8125rem] text-[var(--muted)]">
               {facility ? "หน่วยงานนี้ไม่ต้องระบุกลุ่มงาน" : "เลือกหน่วยงานก่อน"}

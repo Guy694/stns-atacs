@@ -11,6 +11,7 @@ import { listFacilityWorkGroups } from "@/lib/facility-work-groups";
 import { canAccessAssetFacility } from "@/lib/permissions";
 import { shortFacilityName } from "@/lib/qr-label";
 import { hasPermission } from "@/lib/role-permissions";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 import {
   cellPosition,
   MAX_STICKERS,
@@ -139,10 +140,15 @@ export default async function StickerSheetPage({ searchParams }: Props) {
         {workGroups.length > 0 && (
           <label>
             <span className="text-xs font-medium text-stone-600">กลุ่มงาน</span>
-            <select name="workGroup" defaultValue={workGroupId || ""} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 px-3">
-              <option value="">ทุกกลุ่มงาน</option>
-              {workGroups.map((group) => <option key={group.id} value={group.id}>{group.workGroupName}</option>)}
-            </select>
+            <WorkGroupSelect
+              name="workGroup"
+              defaultValue={workGroupId ? String(workGroupId) : ""}
+              emptyLabel="ทุกกลุ่มงาน"
+              workGroups={workGroups}
+              aria-label="กลุ่มงาน"
+              className="mt-1"
+              inputClassName="min-h-11 w-full truncate rounded-xl border border-stone-300 bg-white px-3"
+            />
           </label>
         )}
         <label>

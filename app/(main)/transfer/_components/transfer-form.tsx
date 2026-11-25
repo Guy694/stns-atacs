@@ -8,6 +8,7 @@ import { submitWithoutReset } from "@/app/_components/ui/submit-without-reset";
 import { ActionIconLink } from "@/app/_components/ui/action-icon-button";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { WorkGroupSelect } from "@/app/_components/ui/work-group-select";
 
 type SurveyOption = {
   id: number;
@@ -95,18 +96,16 @@ export function TransferForm({ asset, surveys, workGroups }: Props) {
             กลุ่มงานปลายทาง {destinationGroups.length > 0 && <span className="text-rose-500">*</span>}
           </label>
           {destinationGroups.length > 0 ? (
-            <select id={`${fieldId}-newWorkGroupId`}
+            <WorkGroupSelect
+              id={`${fieldId}-newWorkGroupId`}
               key={destinationFacilityId}
               name="newWorkGroupId"
               required
               defaultValue={destinationFacilityId === asset.facilityId && asset.workGroupId ? String(asset.workGroupId) : ""}
-              className={inputClass}
-            >
-              <option value="" disabled>-- เลือกกลุ่มงาน --</option>
-              {destinationGroups.map((group) => (
-                <option key={group.id} value={group.id}>{group.workGroupName}</option>
-              ))}
-            </select>
+              workGroups={destinationGroups}
+              registeredId={destinationFacilityId === asset.facilityId ? asset.workGroupId : null}
+              registeredHint="ปัจจุบัน"
+            />
           ) : (
             <>
               <input type="hidden" name="newWorkGroupId" value="" />
