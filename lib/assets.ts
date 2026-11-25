@@ -1,4 +1,5 @@
 import "server-only";
+import { parseMoney } from "@/lib/money";
 import { loadAssetExtensions, saveAssetExtension } from "@/lib/asset-extensions";
 import type { AssetDetails, AssetExtensions } from "@/lib/asset-details";
 
@@ -139,7 +140,8 @@ function rowToAsset(row: AssetRow) {
     manufacturerModel: row.manufacturer_model ?? "",
     manufacturerSpecification: row.manufacturer_specification ?? "",
     serialNumber: row.serial_number ?? "",
-    purchasePrice: row.purchase_price ?? null,
+    // mysql2 returns DECIMAL columns as strings; the valuation code needs a number.
+    purchasePrice: parseMoney(row.purchase_price),
     purchaseDate: toDateOnly(row.purchase_date),
     purchaseOrderNo: row.purchase_order_no ?? "",
     usefulLifeYears: row.useful_life_years ?? null,

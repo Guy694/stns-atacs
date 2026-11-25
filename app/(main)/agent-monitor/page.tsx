@@ -25,7 +25,14 @@ import {
 import { AGENT_LATEST_VERSION } from "@/lib/agent-payload";
 import { AGENT_LIFECYCLE_LABELS } from "@/lib/agent-uninstall";
 import { getCurrentUser } from "@/lib/auth";
-import { listAllFacilitiesForSelect } from "@/lib/assets";
+import { listAllFacilitiesForSelect, listAssetsByIds } from "@/lib/assets";
+import { AppIcon } from "@/app/_components/ui/icon";
+import { withBasePath } from "@/lib/base-path";
+import { fiscalYearOf } from "@/lib/asset-valuation";
+import { buildComputerProcurementReport, PROCUREMENT_DECISION_LABELS, PROCUREMENT_REASON_LABELS, type ProcurementReason } from "@/lib/computer-procurement";
+import { todayBangkok } from "@/lib/local-date";
+import { DEFAULT_REPLACEMENT_RULES, repairWindowStart } from "@/lib/replacement-plan";
+import { getRepairStats } from "@/lib/replacement-plan-db";
 import { formatThaiDateTime } from "@/lib/date-format";
 import { getFacilityScopeId } from "@/lib/facility-scope";
 import { hasPermission } from "@/lib/role-permissions";
@@ -106,6 +113,27 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
   const fleet = summarizeAgentFleet(devices, { now, latestVersion: AGENT_LATEST_VERSION, offlineMinutes });
   const connectionOf = new Map(summary.rows.map((row) => [row.device.id, agentConnectionState(row.device, now, offlineMinutes)]));
 
+  // รายงานประกอบการพิจารณาจัดซื้อ: สเปกจาก Agent + ทะเบียนครุภัณฑ์ที่ผูกไว้ (อายุ ค่าเสื่อม ประวัติซ่อม)
+  let procurement: ReturnType<typeof buildComputerProcurementReport> | null = null;
+  if (!dbError && summary.total > 0) {
+    try {
+      const today = todayBangkok();
+      const linkedIds = [...new Set(devices.map((device) => device.linkedAssetId).filter((id): id is number => Boolean(id)))];
+      const [linkedAssets, repairStats] = await Promise.all([
+        listAssetsByIds(linkedIds),
+        getRepairStats(repairWindowStart(today, DEFAULT_REPLACEMENT_RULES.repairWindowYears), facilityId ? [facilityId] : undefined),
+      ]);
+      const assetsById = new Map(linkedAssets.map((asset) => [asset.id, { ...asset, subtypeName: asset.extensions[asset.assetClass]?.subtypeName }]));
+      procurement = buildComputerProcurementReport(devices, assetsById, repairStats, today);
+    } catch (error) {
+      console.error("[agent-monitor] procurement summary failed", error);
+    }
+  }
+  const procurementHref = withBasePath(`/api/export/computer-procurement/${facilityId && !facilityScopeId ? `?facility=${facilityId}` : ""}`);
+  const topReasons = procurement
+    ? (Object.entries(procurement.reasonCounts) as [ProcurementReason, number][]).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).slice(0, 6)
+    : [];
+
   const visibleRows = filterMonitorRows(summary.rows, { connectionOf, severity, issue, conn, os, query });
 
   const sort = readSort(params, ["device", "disk", "issues", "lastSeen"]);
@@ -176,6 +204,53 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
           — ติดตั้ง Agent ใหม่จากเมนูดาวน์โหลด Agent เพื่อดูไดรฟ์รายตัว สถานะฮาร์ดดิสก์ แอนตี้ไวรัส Windows Update และการ Activate
           (ผู้ดูแลระบบต้องรัน database/add_agent_health.sql ก่อน)
         </p>
+      )}
+
+      {procurement && (
+        <section className="glass-panel rounded-2xl p-5" aria-labelledby="procurement-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="procurement-heading" className="text-sm font-semibold">
+                รายงานประกอบการพิจารณาจัดซื้อคอมพิวเตอร์ ปีงบประมาณ {fiscalYearOf(todayBangkok()) + 1}
+              </h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                ประเมินจากสเปกจริง (CPU รองรับ Windows 11, RAM, SSD/HDD, สถานะดิสก์, ระบบปฏิบัติการ) ร่วมกับอายุและประวัติซ่อมในทะเบียน — เป็นข้อเสนอเบื้องต้นให้คณะกรรมการพิจารณา
+              </p>
+            </div>
+            <a href={procurementHref} className="secondary-action shrink-0 gap-2">
+              <AppIcon name="download" className="h-4 w-4" /> ดาวน์โหลดรายงาน Excel
+            </a>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            {(["replace", "upgrade", "keep"] as const).map((decision) => (
+              <div key={decision} className="rounded-xl border border-black/6 bg-white/70 p-4">
+                <p className="text-xs text-[var(--muted)]">{PROCUREMENT_DECISION_LABELS[decision]}</p>
+                <p className={`mt-1 text-2xl font-bold ${decision === "replace" ? "text-rose-600" : decision === "upgrade" ? "text-amber-600" : "text-emerald-700"}`}>
+                  {procurement.counts[decision].toLocaleString("th-TH")}
+                </p>
+              </div>
+            ))}
+            <div className="rounded-xl border border-black/6 bg-white/70 p-4">
+              <p className="text-xs text-[var(--muted)]">พร้อม Windows 11</p>
+              <p className="mt-1 text-2xl font-bold text-slate-700">{procurement.win11Ready.toLocaleString("th-TH")}</p>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">จาก {procurement.total.toLocaleString("th-TH")} เครื่อง</p>
+            </div>
+          </div>
+          {topReasons.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+              {topReasons.map(([reason, count]) => (
+                <li key={reason} className="rounded-full border border-black/10 bg-white/70 px-3 py-1">
+                  {PROCUREMENT_REASON_LABELS[reason]} <span className="font-semibold">{count.toLocaleString("th-TH")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {procurement.unlinked > 0 && (
+            <p className="mt-3 text-xs text-amber-800">
+              {procurement.unlinked.toLocaleString("th-TH")} เครื่องยังไม่ได้ผูกกับทะเบียนครุภัณฑ์ จึงประเมินได้จากสเปกเท่านั้น (ไม่มีอายุ ค่าเสื่อม และประวัติซ่อม)
+            </p>
+          )}
+        </section>
       )}
 
       {summary.issueCounts.length > 0 && (

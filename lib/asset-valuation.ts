@@ -1,5 +1,6 @@
 import { dashboardCategoryId, DEPRECIATION_CATEGORIES } from "@/lib/asset-depreciation";
 import { normalizeAssetClass } from "@/lib/asset-classes";
+import { parseMoney } from "@/lib/money";
 import type { AssetClassification } from "@/lib/asset-policy";
 import { todayBangkok } from "@/lib/local-date";
 import { buildRegisterSchedule, type RegisterSchedule } from "@/lib/asset-register";
@@ -168,7 +169,7 @@ export function accumulatedDepreciation(cost: number, startDate: string, years: 
 
 export function valueAsset(asset: ValuationInput, asOf: string): Valuation {
   const life = resolveUsefulLife(asset);
-  const cost = asset.purchasePrice ?? null;
+  const cost = parseMoney(asset.purchasePrice);
   const startDate = parseDate(asset.purchaseDate) ? asset.purchaseDate!.slice(0, 10) : parseDate(asset.installedAt) ? asset.installedAt!.slice(0, 10) : null;
   const empty = { cost, startDate, life, annualDepreciation: 0, accumulated: 0, fullyDepreciatedOn: null, isFullyDepreciated: false };
   if (cost === null || !Number.isFinite(cost)) return { ...empty, status: "missing-price", bookValue: null };

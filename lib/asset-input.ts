@@ -1,3 +1,4 @@
+import { parseMoney } from "@/lib/money";
 import { validateAssetDetails, type AssetExtensions } from "@/lib/asset-details";
 import type { AssetInput } from "@/lib/assets";
 import { isItAsset, parseAssetClass, requiresWindowsLicense } from "@/lib/asset-policy";
@@ -77,9 +78,12 @@ export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFi
     throw new Error("Public IP ไม่ถูกต้อง");
   }
   if (fields.purchasePrice !== undefined) {
-    result.purchasePrice = fields.purchasePrice === "" ? null : Number(fields.purchasePrice.replace(/,/g, ""));
-    if (result.purchasePrice !== null && (!Number.isFinite(result.purchasePrice) || result.purchasePrice < 0)) {
-      throw new Error("ราคาที่ซื้อต้องเป็นตัวเลขที่ไม่ติดลบ");
+    // Normalise "145,000.01", "฿24,000", Thai digits etc. to a real number before it reaches the database.
+    if (fields.purchasePrice.trim() === "") result.purchasePrice = null;
+    else {
+      const price = parseMoney(fields.purchasePrice);
+      if (price === null) throw new Error("ราคาที่ซื้อต้องเป็นตัวเลขที่ไม่ติดลบ");
+      result.purchasePrice = price;
     }
   }
   for (const key of DATE_FIELDS) {
