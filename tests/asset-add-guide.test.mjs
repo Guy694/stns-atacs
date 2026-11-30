@@ -61,5 +61,5 @@ test("คำอธิบายคอลัมน์ตรงกับค่า�
   assert.match(column("windows_license_status").allowed, /Pirated/);
   assert.doesNotMatch(column("windows_license_status").allowed, /NotGenuine|Unknown/);
   assert.doesNotMatch(column("current_status").allowed, /Disposed|Lost/);
-  assert.doesNotThrow(() => parseAssetFields({ assetName: "PC", assetClass: "IT", assetCategory: "Hardware", deviceType: "Desktop", windowsLicenseStatus: "Pirated" }));
+  assert.doesNotThrow(() => parseAssetFields({ assetName: "PC", assetClass: "IT", assetCategory: "Hardware", deviceType: "Desktop", windowsLicenseStatus: "Pirated", moneyInterfaceType: "Interface" }));
 });

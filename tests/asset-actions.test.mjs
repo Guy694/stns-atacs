@@ -58,7 +58,7 @@ function setup({ current = {}, role = "officer", permitted = true, workGroups = 
   });
   const form = extra => {
     const fd = new FormData();
-    for (const [key, value] of Object.entries({ assetId: "1", facilityId: "10", assetName: "Renamed", ...extra })) fd.set(key, value);
+    for (const [key, value] of Object.entries({ assetId: "1", facilityId: "10", assetName: "Renamed", moneyInterfaceType: "Interface", ...extra })) fd.set(key, value);
     return fd;
   };
   return { actions, writes, surveys, audits, createdWorkGroups, createOptions, updateOptions, deletes, files, form };

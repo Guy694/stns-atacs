@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
+import { withMoneyType } from "./helpers/asset-fields.mjs";
 
 const { ASSET_CLASS_OPTIONS, ASSET_CREATE_CLASS_OPTIONS } = loadTs("lib/asset-classes.ts");
-const { parseAssetFields } = loadTs("lib/asset-input.ts");
+const parseAssetFields = withMoneyType(loadTs("lib/asset-input.ts").parseAssetFields);
 const { dashboardCategoryId } = loadTs("lib/asset-depreciation.ts");
 const { ASSET_DETAIL_FIELDS, validateAssetDetails } = loadTs("lib/asset-details.ts");
 const { parseAssetListQuery } = loadTs("lib/asset-list-query.ts");

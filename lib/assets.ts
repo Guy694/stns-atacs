@@ -60,7 +60,7 @@ type AssetRow = RowDataPacket & {
   maintenance_end_date: Date | string | null;
   useful_life_years?: number | null;
   funding_source?: string | null;
-  budget_interface_type?: string | null;
+  money_interface_type?: string | null;
   acquisition_method?: string | null;
   vendor_name?: string | null;
   warranty_end_date?: Date | string | null;
@@ -147,7 +147,7 @@ function rowToAsset(row: AssetRow) {
     purchaseOrderNo: row.purchase_order_no ?? "",
     usefulLifeYears: row.useful_life_years ?? null,
     fundingSource: row.funding_source ?? "",
-    budgetInterfaceType: row.budget_interface_type ?? "",
+    moneyInterfaceType: row.money_interface_type ?? "",
     acquisitionMethod: row.acquisition_method ?? "",
     vendorName: row.vendor_name ?? "",
     warrantyEndDate: toDateOnly(row.warranty_end_date),
@@ -198,7 +198,7 @@ export type AssetInput = {
   usefulLifeYears?: number | null;
   fundingSource?: string | null;
   /** ประเภทการนำเข้าข้อมูลเงิน (Interface / NonInterface) — เฉพาะเงินงบประมาณ */
-  budgetInterfaceType?: string | null;
+  moneyInterfaceType?: string | null;
   acquisitionMethod?: string | null;
   vendorName?: string | null;
   warrantyEndDate?: string | null;
@@ -352,7 +352,7 @@ function filterFallbackAssets(filter?: AssetListFilter) {
       purchaseOrderNo: a.purchaseOrderNo ?? "",
       usefulLifeYears: null,
       fundingSource: "",
-      budgetInterfaceType: "",
+      moneyInterfaceType: "",
       acquisitionMethod: "",
       vendorName: "",
       warrantyEndDate: "",
@@ -595,7 +595,7 @@ export async function createAsset(input: AssetInput, options: { history?: AssetH
     const codeColumns: Array<[string, string | null | undefined]> = [
       ["asset_code_prefix", input.assetCodePrefix], ["asset_accounting_code", input.assetAccountingCode],
       ["funding_source", input.fundingSource], ["acquisition_method", input.acquisitionMethod], ["vendor_name", input.vendorName],
-      ["budget_interface_type", input.budgetInterfaceType],
+      ["money_interface_type", input.moneyInterfaceType],
       ["warranty_end_date", input.warrantyEndDate], ["unit_name", input.unitName],
     ];
     const providedCodes = codeColumns.filter(([, value]) => value);
@@ -701,7 +701,7 @@ export async function updateAsset(id: number, input: Partial<AssetInput>, option
       // Acquisition details (add_registry_completeness.sql): clearing is a no-op before the migration.
       ...optionalColumns(locked[0], {
         funding_source: input.fundingSource,
-        budget_interface_type: input.budgetInterfaceType,
+        money_interface_type: input.moneyInterfaceType,
         acquisition_method: input.acquisitionMethod,
         vendor_name: input.vendorName,
         warranty_end_date: input.warrantyEndDate,

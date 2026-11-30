@@ -1,4 +1,4 @@
-import { ACQUISITION_METHODS, BUDGET_INTERFACE_TYPE_TITLE, BUDGET_INTERFACE_TYPES, FUNDING_SOURCES } from "@/lib/acquisition-options";
+import { ACQUISITION_METHODS, MONEY_INTERFACE_TYPE_TITLE, MONEY_INTERFACE_TYPES, FUNDING_SOURCES } from "@/lib/acquisition-options";
 import { ASSET_CREATE_CLASS_OPTIONS } from "@/lib/asset-classes";
 import { ASSET_DETAIL_FIELDS, DETAIL_COLUMNS } from "@/lib/asset-details";
 
@@ -110,13 +110,13 @@ const CORE_COLUMNS: ImportColumn[] = [
   { column: "vendor_name", label: "ผู้ขาย / ผู้รับจ้าง / ผู้บริจาค", requirement: "optional", format: "ข้อความ ไม่เกิน 255 ตัวอักษร", example: "บริษัท ตัวอย่าง จำกัด" },
   { column: "warranty_end_date", label: "วันสิ้นสุดการรับประกัน", requirement: "optional", format: "YYYY-MM-DD", example: "2029-06-15" },
   {
-    column: "budget_interface_type",
-    label: BUDGET_INTERFACE_TYPE_TITLE,
-    requirement: "conditional",
+    column: "money_interface_type",
+    label: MONEY_INTERFACE_TYPE_TITLE,
+    requirement: "required",
     format: "รหัส",
-    allowed: BUDGET_INTERFACE_TYPES.map((item) => item.value === item.label ? item.value : `${item.value} (${item.label})`).join(", "),
+    allowed: MONEY_INTERFACE_TYPES.map((item) => item.value === item.label ? item.value : `${item.value} (${item.label})`).join(", "),
     example: "Interface",
-    note: "จำเป็นเมื่อ funding_source = Budget (เงินงบประมาณ) · แหล่งเงินอื่นให้เว้นว่าง ระบบไม่เก็บค่านี้",
+    note: "จำเป็นทุกแถว แยกจากแหล่งเงิน (funding_source) · แก้ไขรายการเดิมที่เคยระบุแล้วเว้นว่างได้ ระบบคงค่าเดิม",
   },
   { column: "unit_name", label: "หน่วยนับ", requirement: "optional", format: "ข้อความ ไม่เกิน 30 ตัวอักษร", example: "เครื่อง", note: "เช่น เครื่อง ชุด ตัว คัน" },
 ];
@@ -161,7 +161,7 @@ const COLUMN_ORDER = [
   // เพิ่มใหม่ (ก.ย. 2569): กรอกชื่อกลุ่มงานแทนรหัสได้
   "work_group_name",
   // เพิ่มใหม่ (พ.ย. 2569): ประเภทการนำเข้าข้อมูลเงิน เฉพาะเงินงบประมาณ
-  "budget_interface_type",
+  "money_interface_type",
 ];
 
 const ALL_COLUMNS = [...CORE_COLUMNS, ...DETAIL_IMPORT_COLUMNS];
@@ -184,10 +184,11 @@ export function importSampleRow(values: Record<string, string>) {
  */
 export const IMPORT_REQUIRED_RULES: ReadonlyArray<{ when: string; columns: readonly string[]; detail: string }> = [
   { when: "ทุกแถว", columns: ["asset_name"], detail: "ชื่อครุภัณฑ์ ถ้าว่างระบบข้ามแถวนั้น" },
+  { when: "ทุกแถว (แยกจากแหล่งเงิน)", columns: ["money_interface_type"], detail: `${MONEY_INTERFACE_TYPE_TITLE}: Interface หรือ NonInterface (แก้ไขรายการที่เคยระบุแล้ว เว้นว่างได้)` },
   { when: "หน่วยบริการที่มีกลุ่มงาน", columns: ["work_group_id", "work_group_name"], detail: "กรอกอย่างใดอย่างหนึ่ง ดูรหัสได้ในหน้าต่างนำเข้าเมื่อเลือกหน่วยบริการ" },
   { when: "ไม่ใช่ครุภัณฑ์คอมพิวเตอร์", columns: ["asset_class"], detail: "รหัสประเภทภาษาอังกฤษ เช่น Office Vehicle Medical ถ้าเว้นว่าง ระบบถือเป็น IT" },
   { when: "ครุภัณฑ์คอมพิวเตอร์ (asset_class = IT)", columns: ["asset_category"], detail: "Hardware หรือ Software ถ้าเว้นว่าง ระบบถือเป็น Hardware" },
   { when: "คอมพิวเตอร์ Desktop / Notebook", columns: ["windows_license_status"], detail: "Genuine (Windows แท้) หรือ Pirated (Windows เถื่อน)" },
-  { when: "แหล่งเงิน = เงินงบประมาณ (funding_source = Budget)", columns: ["budget_interface_type"], detail: `${BUDGET_INTERFACE_TYPE_TITLE}: Interface หรือ NonInterface` },
+
   { when: "แก้ไขรายการเดิม", columns: ["id"], detail: "ใช้ id จากไฟล์ส่งออกล่าสุดของหน่วยบริการเดียวกัน เพิ่มรายการใหม่ให้เว้นว่าง" },
 ];

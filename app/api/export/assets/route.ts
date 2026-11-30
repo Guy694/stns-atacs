@@ -206,7 +206,7 @@ export async function GET(req: NextRequest) {
     asset.warrantyEndDate,
     asset.unitName,
     asset.workGroupName ?? "",
-    asset.budgetInterfaceType ?? "",
+    asset.moneyInterfaceType ?? "",
   ]);
 
   const today = todayBangkok();

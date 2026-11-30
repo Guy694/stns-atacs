@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
+import { withMoneyType } from "./helpers/asset-fields.mjs";
 
 const policy = loadTs("lib/asset-policy.ts");
-const { parseAssetFields } = loadTs("lib/asset-input.ts");
+const parseAssetFields = withMoneyType(loadTs("lib/asset-input.ts").parseAssetFields);
 
 test("legacy IT, explicit non-IT and unknown classes remain distinct", () => {
   assert.equal(policy.isItAsset({}), true);

@@ -17,7 +17,7 @@ type ClassGuideInput = {
   caution?: string;
 };
 
-const COMMON_SAMPLE = { current_status: "Active", funding_source: "Budget", budget_interface_type: "Interface", acquisition_method: "Specific", purchase_date: "2026-06-16" };
+const COMMON_SAMPLE = { current_status: "Active", funding_source: "Budget", money_interface_type: "Interface", acquisition_method: "Specific", purchase_date: "2026-06-16" };
 
 const CLASS_GUIDES: Record<string, ClassGuideInput> = {
   PermanentBuilding: {
@@ -247,7 +247,7 @@ export const FORM_STEPS: readonly GuideStep[] = [
   { title: "การจัดซื้อ", details: [
     "ราคาที่ซื้อ (บาท) และวันที่ซื้อ/ได้รับมอบ ใช้คำนวณค่าเสื่อมราคาและออกทะเบียนคุมทรัพย์สิน วันที่ห้ามเกินวันนี้",
     "เลือกแหล่งเงินและวิธีการได้มา กรอกเลขที่สัญญา/PO ผู้ขาย หน่วยนับ และวันสิ้นสุดการรับประกัน",
-    "ถ้าแหล่งเงินเป็นเงินงบประมาณ ต้องเลือกประเภทการนำเข้าข้อมูลเงิน เป็น Interface หรือ Non-Interface (จำเป็น) แหล่งเงินอื่นไม่มีช่องนี้",
+    "เลือกประเภทการนำเข้าข้อมูลเงิน เป็น Interface หรือ Non-Interface (จำเป็นทุกรายการ เป็นช่องแยกจากแหล่งเงิน)",
     "อายุการใช้งาน (ปี) เว้นว่างเพื่อใช้ตามตาราง กรอกเฉพาะเมื่อคณะกรรมการกำหนดต่างจากตาราง",
   ] },
   { title: "MA และการใช้งาน", details: [
@@ -277,7 +277,7 @@ export const CSV_STEPS: readonly GuideStep[] = [
   { title: "จัดรูปแบบค่าให้ถูก", details: [
     "วันที่ทุกช่องใช้ ค.ศ. รูปแบบ YYYY-MM-DD เช่น 2026-06-16 (พ.ศ. 2569 = ค.ศ. 2026) ใน Excel ให้ตั้งรูปแบบเซลล์เป็นข้อความก่อนพิมพ์",
     "ราคาเป็นตัวเลข ช่องที่ต้องใช้รหัส เช่น current_status funding_source acquisition_method windows_license_status ให้ใช้ค่าตามตารางคำอธิบายคอลัมน์",
-    "แถวที่ funding_source = Budget ต้องกรอก budget_interface_type เป็น Interface หรือ NonInterface แถวที่ใช้แหล่งเงินอื่นให้เว้นว่าง",
+    "ทุกแถวต้องกรอก money_interface_type (ประเภทการนำเข้าข้อมูลเงิน) เป็น Interface หรือ NonInterface ไม่ขึ้นกับ funding_source",
     "แก้ข้อมูลเดิม: ช่องที่เว้นว่างจะคงค่าเดิม ใส่ __CLEAR__ เมื่อต้องการล้างค่า",
   ] },
   { title: "บันทึกไฟล์", details: [
@@ -308,6 +308,6 @@ export const IMPORT_ERRORS = [
   { message: "ครุภัณฑ์คอมพิวเตอร์ต้องระบุ windows_license_status", fix: "คอมพิวเตอร์ Desktop/Notebook ต้องกรอก Genuine (Windows แท้) หรือ Pirated (Windows เถื่อน)" },
   { message: "สถานะจำหน่าย/สูญหายต้องบันทึกผ่านคำขอจำหน่ายที่ได้รับอนุมัติ", fix: "current_status ใช้ได้เฉพาะ Active Inactive Broken การจำหน่ายทำผ่านเมนูจำหน่าย" },
   { message: "ไม่พบครุภัณฑ์ตาม id ที่ระบุ / id นี้ไม่ได้อยู่ในหน่วยบริการที่เลือก", fix: "เพิ่มใหม่ให้เว้น id ว่าง แก้ไขให้ใช้ id จากไฟล์ส่งออกล่าสุดของหน่วยบริการเดียวกัน" },
-  { message: "เงินงบประมาณต้องเลือกประเภทการนำเข้าข้อมูลเงิน", fix: "แถวที่เป็นเงินงบประมาณ กรอก budget_interface_type เป็น Interface หรือ NonInterface (รายการเดิมที่แก้ไขก็ต้องกรอก)" },
+  { message: "กรุณาเลือกประเภทการนำเข้าข้อมูลเงิน", fix: "กรอก money_interface_type เป็น Interface หรือ NonInterface ทุกแถว (รายการเดิมที่ยังไม่เคยระบุ ต้องกรอกเมื่อแก้ไข)" },
   { message: "ประเภทย่อยไม่ถูกต้อง", fix: "ใช้ subtype_id จากหน้าคู่มือนำเข้า CSV ครุภัณฑ์คอมพิวเตอร์ไม่ใช้ประเภทย่อย" },
 ] as const;

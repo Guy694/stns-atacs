@@ -265,11 +265,11 @@
     }
   },
   {
-    "file": "add_budget_interface_type.sql (ประเภทการนำเข้าข้อมูลเงิน Interface/Non-Interface)",
+    "file": "add_money_interface_type.sql (ประเภทการนำเข้าข้อมูลเงิน Interface/Non-Interface)",
     "tables": [],
     "columns": {
       "information_assets": [
-        "budget_interface_type"
+        "money_interface_type"
       ]
     }
   }

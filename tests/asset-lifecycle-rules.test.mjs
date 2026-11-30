@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
+import { withMoneyType } from "./helpers/asset-fields.mjs";
 
-const { parseAssetFields } = loadTs("lib/asset-input.ts");
+const parseAssetFields = withMoneyType(loadTs("lib/asset-input.ts").parseAssetFields);
 const repairOptions = loadTs("lib/repair-options.ts");
 const office = { assetClass: "Office", assetName: "โต๊ะ" };
 

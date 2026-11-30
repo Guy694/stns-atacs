@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
+import { withMoneyType } from "./helpers/asset-fields.mjs";
 const { validateAssetDetails } = loadTs("lib/asset-details.ts");
-const { parseAssetFields } = loadTs("lib/asset-input.ts");
+const parseAssetFields = withMoneyType(loadTs("lib/asset-input.ts").parseAssetFields);
 
 test("specific fields reject wrong classes, impossible dates and invalid quantities", () => {
   for (const [group, details] of [["Office", { license_plate: "X" }], ["Medical", { calibration_date: "2025-02-30" }], ["Vehicle", { odometer_km: "-1" }], ["Building", { floor_count: "1.5" }], ["Medical", { calibration_date: "2026-02-01", next_calibration_date: "2026-01-01" }]]) assert.throws(() => validateAssetDetails(group, details));

@@ -1,7 +1,7 @@
 import { ASSET_DETAIL_FIELDS } from "@/lib/asset-details";
 import { listLoans } from "@/lib/asset-loans";
 import { findSerialTwins } from "@/lib/data-quality-db";
-import { acquisitionMethodLabel, BUDGET_FUNDING_SOURCE, BUDGET_INTERFACE_TYPE_TITLE, budgetInterfaceTypeLabel, fundingSourceLabel } from "@/lib/acquisition-options";
+import { acquisitionMethodLabel, MONEY_INTERFACE_TYPE_TITLE, moneyInterfaceTypeLabel, fundingSourceLabel } from "@/lib/acquisition-options";
 import { isItAsset, supportsAgentAsset } from "@/lib/asset-policy";
 import Link from "next/link";
 import Image from "next/image";
@@ -530,9 +530,7 @@ export default async function AssetDetailPage({ params, searchParams }: Props) {
               <Field label="รหัสหน่วยงาน / เลขครุภัณฑ์" value={asset.assetNumber || undefined} />
               <Field label="รหัสสินทรัพย์" value={asset.assetAccountingCode || undefined} />
               <Field label="แหล่งเงิน" value={fundingSourceLabel(asset.fundingSource) || undefined} />
-              {asset.fundingSource === BUDGET_FUNDING_SOURCE && (
-                <Field label={BUDGET_INTERFACE_TYPE_TITLE} value={budgetInterfaceTypeLabel(asset.budgetInterfaceType) || "ยังไม่ระบุ (แก้ไขเพื่อเลือก)"} />
-              )}
+              <Field label={MONEY_INTERFACE_TYPE_TITLE} value={moneyInterfaceTypeLabel(asset.moneyInterfaceType) || "ยังไม่ระบุ (แก้ไขเพื่อเลือก)"} />
               <Field label="วิธีการได้มา" value={acquisitionMethodLabel(asset.acquisitionMethod) || undefined} />
               <Field label="ผู้ขาย / ผู้รับจ้าง / ผู้บริจาค" value={asset.vendorName || undefined} />
               <Field label="หน่วยนับ" value={asset.unitName || undefined} />

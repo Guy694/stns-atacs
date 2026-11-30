@@ -4,7 +4,7 @@ import type { AssetInput } from "@/lib/assets";
 import { isItAsset, parseAssetClass, requiresWindowsLicense } from "@/lib/asset-policy";
 import { ASSET_ACCOUNTING_CODE_MAX, ASSET_CODE_PREFIX_MAX } from "@/lib/asset-number";
 import { isTerminalAssetStatus, OPERATIONAL_ASSET_STATUSES } from "@/lib/asset-status";
-import { BUDGET_FUNDING_SOURCE, BUDGET_INTERFACE_TYPE_TITLE, parseAcquisitionMethod, parseBudgetInterfaceType, parseFundingSource, UNIT_NAME_MAX, VENDOR_NAME_MAX } from "@/lib/acquisition-options";
+import { MONEY_INTERFACE_TYPE_TITLE, parseAcquisitionMethod, parseMoneyInterfaceType, parseFundingSource, UNIT_NAME_MAX, VENDOR_NAME_MAX } from "@/lib/acquisition-options";
 import { WINDOWS_LICENSE_STATUS_VALUES, type WindowsLicenseStatus } from "@/lib/windows-license";
 import { todayBangkok } from "@/lib/local-date";
 
@@ -51,16 +51,10 @@ export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFi
   }
   if (fields.fundingSource !== undefined) result.fundingSource = parseFundingSource(fields.fundingSource);
   if (fields.acquisitionMethod !== undefined) result.acquisitionMethod = parseAcquisitionMethod(fields.acquisitionMethod);
-  if (fields.budgetInterfaceType !== undefined) result.budgetInterfaceType = parseBudgetInterfaceType(fields.budgetInterfaceType);
-  const funding = result.fundingSource !== undefined ? result.fundingSource : existing?.fundingSource;
-  if (funding === BUDGET_FUNDING_SOURCE) {
-    // บังคับทั้งรายการใหม่และรายการเดิมที่ถูกแก้ไข (รายการเดิมที่ยังว่างจะไม่ถูกบล็อกจนกว่าจะมีการแก้ไข)
-    const type = result.budgetInterfaceType !== undefined ? result.budgetInterfaceType : existing?.budgetInterfaceType;
-    if (!type) throw new Error(`เงินงบประมาณต้องเลือก${BUDGET_INTERFACE_TYPE_TITLE} (Interface หรือ Non-Interface)`);
-  } else if (result.budgetInterfaceType || existing?.budgetInterfaceType) {
-    // แหล่งเงินอื่นไม่มีประเภทการนำเข้าข้อมูลเงิน จึงล้างค่าที่ค้างอยู่
-    result.budgetInterfaceType = "";
-  }
+  if (fields.moneyInterfaceType !== undefined) result.moneyInterfaceType = parseMoneyInterfaceType(fields.moneyInterfaceType);
+  // ช่องแยกจากแหล่งเงิน จำเป็นทุกรายการ: รายการใหม่ต้องเลือก รายการเดิมที่ยังว่างต้องเลือกเมื่อถูกแก้ไข
+  const moneyType = result.moneyInterfaceType !== undefined ? result.moneyInterfaceType : existing?.moneyInterfaceType;
+  if (!moneyType) throw new Error(`กรุณาเลือก${MONEY_INTERFACE_TYPE_TITLE} (Interface หรือ Non-Interface)`);
   if (fields.vendorName !== undefined) {
     const vendor = fields.vendorName.trim();
     if (vendor.length > VENDOR_NAME_MAX) throw new Error(`ชื่อผู้ขาย/ผู้รับจ้างต้องไม่เกิน ${VENDOR_NAME_MAX} ตัวอักษร`);
