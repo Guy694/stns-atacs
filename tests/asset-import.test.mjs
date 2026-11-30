@@ -31,6 +31,7 @@ function setup({ user = officer, create = true, update = true, existingFacility 
     "@/lib/schema-errors": loadTs("lib/schema-errors.ts"),
     "@/lib/asset-details": loadTs("lib/asset-details.ts"),
     "@/lib/asset-import-columns": loadTs("lib/asset-import-columns.ts"),
+    "@/lib/asset-import-check": loadTs("lib/asset-import-check.ts"),
     "next/server": { NextResponse: Response },
     "next/cache": { revalidatePath: () => {} },
     "@/lib/asset-input": loadTs("lib/asset-input.ts"),
@@ -47,6 +48,9 @@ function setup({ user = officer, create = true, update = true, existingFacility 
     "@/lib/mysql": { selectRows: async (sql) => {
       if (sql.includes("WHERE a.id = ?") && existingDeleted) return [];
       if (sql.includes("WHERE a.asset_registration_no = ?")) return deletedRegistration ? [{ id: 3, deleted: 1 }] : [];
+      if (sql.includes("WHERE a.id IN (") && !existingDeleted) {
+        return [{ id: 7, facility_id: existingFacility, current_status: "Active", asset_class: "IT", asset_category: "Hardware", asset_name: "Existing printer", money_interface_type: "Interface", ...existingAsset }];
+      }
       if (sql.includes("WHERE a.id = ?")) {
         return [{ id: 7, facility_id: existingFacility, current_status: "Active", asset_class: "IT", asset_category: "Hardware", asset_name: "Existing printer", money_interface_type: "Interface", ...existingAsset }];
       }
@@ -59,13 +63,14 @@ function setup({ user = officer, create = true, update = true, existingFacility 
       updateAsset: async (id, input, option) => { writes.push(["update", id, input]); options.push(option); },
     },
   });
-  async function request({ facility = 10, csv = "asset_name\nPrinter", invalidFile = false, malformed = false, moneyType = "Interface" } = {}) {
+  async function request({ facility = 10, csv = "asset_name\nPrinter", invalidFile = false, malformed = false, moneyType = "Interface", mode } = {}) {
     // ประเภทการนำเข้าข้อมูลเงินจำเป็นทุกแถว เติมให้ทุกแถวเว้นแต่เทสต์ระบุเอง (moneyType: null)
     if (moneyType !== null && csv && !csv.split("\n")[0].includes("money_interface_type")) {
       csv = csv.split("\n").map((line, index) => `${line},${index === 0 ? "money_interface_type" : moneyType}`).join("\n");
     }
     const form = new FormData();
     form.set("facilityId", String(facility));
+    if (mode) form.set("mode", mode);
     form.set("file", invalidFile ? "not a file" : new File([csv], "assets.csv"));
     const response = await route.POST({ headers: new Headers(), nextUrl: new URL("http://localhost/api/import/assets"),
       formData: async () => { if (malformed) throw new Error("bad form"); return form; } });
@@ -177,9 +182,11 @@ test("CSV computer update preserves stored license when omitted; new computers s
 
 test("CSV specific fields preserve omissions, support explicit clear and reject mismatched classes", async () => {
   const ctx = setup({ existingAsset: { asset_class: "Vehicle" } });
-  const { body } = await ctx.request({ csv: "id,asset_name,asset_class,license_plate,engine_number,subtype_id\n7,Car,Vehicle,กข1234,,\n7,Car,Vehicle,__CLEAR__,,__CLEAR__\n,Desk,Office,invalid,," });
-  assert.equal(body.updated, 2);
-  assert.equal(body.skipped, 1);
+  // แก้ id เดียวกันสองครั้งต้องแยกไฟล์ (id ซ้ำในไฟล์เดียวถูกแจ้งเป็นข้อมูลซ้ำ)
+  const first = await ctx.request({ csv: "id,asset_name,asset_class,license_plate,engine_number,subtype_id\n7,Car,Vehicle,กข1234,,\n,Desk,Office,invalid,," });
+  const second = await ctx.request({ csv: "id,asset_name,asset_class,license_plate,engine_number,subtype_id\n7,Car,Vehicle,__CLEAR__,,__CLEAR__" });
+  assert.equal(first.body.updated + second.body.updated, 2);
+  assert.equal(first.body.skipped, 1);
   const patches = ctx.writes.filter(([action]) => action === "update").map(row => row[2]);
   assert.equal(patches[0].details.license_plate, "กข1234");
   assert.equal(patches[0].details.engine_number, undefined);
@@ -219,7 +226,7 @@ test("หน่วยงานที่มีกลุ่มงานแต่�
   const ctx = setup({ workGroups: WORK_GROUPS });
   const { body } = await ctx.request({ csv: "asset_name\nเครื่องพิมพ์" });
   assert.equal(body.created, 0);
-  assert.match(body.errors[0].message, /work_group_id หรือ work_group_name/);
+  assert.match(body.errors[0].message, /ข้อมูลจำเป็นไม่ครบ: กลุ่มงาน \(รหัสกลุ่มงาน หรือ ชื่อกลุ่มงาน\)/);
 });
 
 test("รายงานคอลัมน์ที่ระบบไม่รู้จัก เพื่อไม่ให้ข้อมูลหายเงียบ ๆ", async () => {
@@ -277,13 +284,45 @@ test("a soft-deleted asset cannot be updated by id and its registration number i
 
 test("ประเภทการนำเข้าข้อมูลเงินจำเป็นทุกแถว แยกจากแหล่งเงิน", async () => {
   const ctx = setup({ existingAsset: { money_interface_type: null } });
-  const { body } = await ctx.request({ moneyType: null, csv: "id,asset_name,funding_source,money_interface_type\n,ไม่ระบุ,Maintenance,\n,ระบุแล้ว,Maintenance,Non-Interface\n7,รายการเดิมยังว่าง,,\n7,รายการเดิมเลือกแล้ว,,interface" });
+  const { body } = await ctx.request({ moneyType: null, csv: "id,asset_name,funding_source,money_interface_type\n,ไม่ระบุ,Maintenance,\n,ระบุแล้ว,Maintenance,Non-Interface\n7,รายการเดิมยังว่าง,," });
   assert.equal(body.created, 1);
-  assert.equal(body.updated, 1);
   assert.equal(body.skipped, 2);
-  assert.deepEqual(body.errors.map((error) => error.row), [2, 4]);
+  assert.deepEqual([...body.errors.map((error) => error.row)], [2, 4]);
   for (const error of body.errors) assert.match(error.message, /ประเภทการนำเข้าข้อมูลเงิน/);
   const created = ctx.writes.find(([kind]) => kind === "create")[1];
   assert.equal(created.moneyInterfaceType, "NonInterface");
   assert.equal(created.fundingSource, "Maintenance");
+  const filled = await ctx.request({ moneyType: null, csv: "id,asset_name,money_interface_type\n7,รายการเดิมเลือกแล้ว,interface" });
+  assert.equal(filled.body.updated, 1);
+});
+
+test("ไฟล์ต้นแบบหัวคอลัมน์ภาษาไทยนำเข้าได้", async () => {
+  const ctx = setup();
+  const { body } = await ctx.request({ moneyType: null, csv: "ชื่อครุภัณฑ์ *,ประเภทครุภัณฑ์,เลขครุภัณฑ์,ประเภทการนำเข้าข้อมูลเงิน *,แหล่งเงิน\nโต๊ะ,Office,REG-9,Non-Interface,เงินบำรุง" });
+  assert.equal(body.created, 1);
+  assert.equal(body.unknownColumns.length, 0);
+  const created = ctx.writes.find(([kind]) => kind === "create")[1];
+  assert.equal(created.assetName, "โต๊ะ");
+  assert.equal(created.assetClass, "Office");
+  assert.equal(created.assetRegistrationNo, "REG-9");
+  assert.equal(created.fundingSource, "Maintenance");
+});
+
+test("ขั้นตรวจสอบไฟล์แจ้งข้อมูลจำเป็นที่ขาดและข้อมูลซ้ำ โดยไม่บันทึกอะไร", async () => {
+  const ctx = setup();
+  const { status, body } = await ctx.request({ mode: "check", moneyType: null, csv: "ชื่อครุภัณฑ์ *,เลขครุภัณฑ์,ประเภทการนำเข้าข้อมูลเงิน *\nโต๊ะ,REG-1,Interface\nเก้าอี้,REG-1,Interface\n,REG-3,\nตู้,REG-4,Interface" });
+  assert.equal(status, 200);
+  assert.equal(body.mode, "check");
+  assert.equal(body.total, 4);
+  assert.equal(body.ready, 1);
+  assert.equal(body.problems, 3);
+  assert.deepEqual([...body.issues.map((issue) => issue.row)], [2, 3, 4]);
+  assert.match(body.issues[0].duplicates[0], /เลขครุภัณฑ์ REG-1 ซ้ำกับแถว 3/);
+  assert.deepEqual([...body.issues[2].missing], ["ชื่อครุภัณฑ์", "ประเภทการนำเข้าข้อมูลเงิน"]);
+  assert.equal(ctx.writes.length, 0, "ขั้นตรวจต้องไม่เขียนข้อมูลหรือสร้างทะเบียนสำรวจ");
+  assert.equal(ctx.alerts.length, 0);
+  // นำเข้าจริงก็ตรวจซ้ำทุกครั้ง แถวที่มีปัญหาถูกข้าม
+  const real = await ctx.request({ moneyType: null, csv: "ชื่อครุภัณฑ์ *,เลขครุภัณฑ์,ประเภทการนำเข้าข้อมูลเงิน *\nโต๊ะ,REG-1,Interface\nเก้าอี้,REG-1,Interface\nตู้,REG-4,Interface" });
+  assert.equal(real.body.created, 1);
+  assert.equal(real.body.skipped, 2);
 });

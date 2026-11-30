@@ -72,7 +72,7 @@ export default async function AssetImportGuidePage() {
         <div>
           <h2 className="text-lg font-semibold">คำอธิบายคอลัมน์ทั้งหมด ({IMPORT_COLUMNS.length} คอลัมน์)</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            ห้ามแก้ชื่อหัวคอลัมน์ · ลำดับคอลัมน์ไม่มีผล ระบบอ่านจากชื่อหัวคอลัมน์ · คอลัมน์ที่ไม่ต้องการกรอกให้เว้นว่างไว้
+            หัวคอลัมน์ในไฟล์ต้นแบบเป็นภาษาไทย (หัวที่มี * จำเป็นต้องกรอก) ใช้รหัสภาษาอังกฤษแทนได้ · ทุกครั้งที่นำเข้า ระบบตรวจข้อมูลซ้ำจากรหัสและข้อมูลจำเป็นที่ขาดก่อน · ห้ามแก้ชื่อหัวคอลัมน์ · ลำดับคอลัมน์ไม่มีผล ระบบอ่านจากชื่อหัวคอลัมน์ · คอลัมน์ที่ไม่ต้องการกรอกให้เว้นว่างไว้
             (ตอนแก้ไขข้อมูลเดิม ช่องที่เว้นว่างจะคงค่าเดิมไว้ ใส่ <Code>__CLEAR__</Code> เมื่อต้องการล้างค่า) ·
             วันที่ทุกช่องใช้ ค.ศ. รูปแบบ <Code>YYYY-MM-DD</Code>
           </p>
@@ -81,7 +81,7 @@ export default async function AssetImportGuidePage() {
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-700">
               <tr>
-                <th className="px-3 py-2 font-semibold">คอลัมน์</th>
+                <th className="px-3 py-2 font-semibold">หัวคอลัมน์ / รหัส</th>
                 <th className="px-3 py-2 font-semibold">ความหมาย</th>
                 <th className="px-3 py-2 font-semibold">ความจำเป็น</th>
                 <th className="px-3 py-2 font-semibold">รูปแบบ / ค่าที่อนุญาต</th>
@@ -92,7 +92,7 @@ export default async function AssetImportGuidePage() {
             <tbody className="divide-y divide-black/5">
               {IMPORT_COLUMNS.map((column) => (
                 <tr key={column.column} className="align-top">
-                  <td className="px-3 py-2"><Code>{column.column}</Code></td>
+                  <td className="px-3 py-2"><span className="font-medium">{column.header}</span><span className="mt-0.5 block"><Code>{column.column}</Code></span></td>
                   <td className="px-3 py-2">{column.label}</td>
                   <td className="px-3 py-2">
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${REQUIREMENT_TONE[column.requirement]}`}>

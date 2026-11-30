@@ -15,6 +15,8 @@ export type ImportColumnRequirement = "required" | "conditional" | "optional" | 
 
 export type ImportColumn = {
   column: string;
+  /** หัวคอลัมน์ภาษาไทยในไฟล์ต้นแบบ/ไฟล์ส่งออก (ช่องจำเป็นลงท้ายด้วย *) — ตอนนำเข้ารับทั้งหัวไทยและรหัส column */
+  header: string;
   label: string;
   requirement: ImportColumnRequirement;
   /** รูปแบบค่าที่รับ เช่น ข้อความ, ตัวเลข, YYYY-MM-DD */
@@ -24,6 +26,8 @@ export type ImportColumn = {
   example: string;
   note?: string;
 };
+
+type ColumnInfo = Omit<ImportColumn, "header">;
 
 export const REQUIREMENT_LABELS: Record<ImportColumnRequirement, string> = {
   key: "กุญแจอ้างอิง",
@@ -36,7 +40,7 @@ const classList = ASSET_CREATE_CLASS_OPTIONS.map((option) => option.value).join(
 const fundingList = FUNDING_SOURCES.map((item) => `${item.value} (${item.label})`).join(", ");
 const methodList = ACQUISITION_METHODS.map((item) => `${item.value} (${item.label})`).join(", ");
 
-const CORE_COLUMNS: ImportColumn[] = [
+const CORE_COLUMNS: ColumnInfo[] = [
   {
     column: "id",
     label: "รหัสอ้างอิงในระบบ",
@@ -51,7 +55,7 @@ const CORE_COLUMNS: ImportColumn[] = [
     requirement: "conditional",
     format: "ตัวเลข",
     example: "3",
-    note: "หน่วยงานที่มีกลุ่มงาน (รพ./สสจ./สสอ.) ต้องระบุ · ดูรหัสได้จากหน้าจอนำเข้าข้อมูล หรือกรอก work_group_name แทนได้",
+    note: "หน่วยงานที่มีกลุ่มงาน (รพ./สสจ./สสอ.) ต้องระบุ · ดูรหัสได้จากหน้าจอนำเข้าข้อมูล หรือกรอกคอลัมน์ ชื่อกลุ่มงาน แทนได้",
   },
   {
     column: "work_group_name",
@@ -59,7 +63,7 @@ const CORE_COLUMNS: ImportColumn[] = [
     requirement: "optional",
     format: "ข้อความ",
     example: "งานธุรการ",
-    note: "ใช้แทน work_group_id ได้ ต้องตรงกับชื่อกลุ่มงานที่เปิดใช้งานอยู่ในหน่วยงานนั้น (ถ้ากรอกทั้งสองช่อง ระบบใช้ work_group_id)",
+    note: "ใช้แทนรหัสกลุ่มงานได้ ต้องตรงกับชื่อกลุ่มงานที่เปิดใช้งานอยู่ในหน่วยงานนั้น (ถ้ากรอกทั้งสองช่อง ระบบใช้รหัสกลุ่มงาน)",
   },
   {
     column: "asset_registration_no",
@@ -69,7 +73,7 @@ const CORE_COLUMNS: ImportColumn[] = [
     example: "7440-001-0006/186/69",
     note: "ห้ามซ้ำกับรายการอื่นในระบบ · เว้นว่างได้ถ้ายังไม่ได้กำหนดเลข",
   },
-  { column: "asset_name", label: "ชื่อครุภัณฑ์", requirement: "required", format: "ข้อความ", example: "เครื่องคอมพิวเตอร์แบบที่ 1", note: "ช่องเดียวที่ขาดไม่ได้ ถ้าเว้นว่างระบบจะข้ามแถวนั้น" },
+  { column: "asset_name", label: "ชื่อครุภัณฑ์", requirement: "required", format: "ข้อความ", example: "เครื่องคอมพิวเตอร์แบบที่ 1", note: "จำเป็นทุกแถว ถ้าเว้นว่างระบบแจ้งและข้ามแถวนั้น" },
   {
     column: "asset_class",
     label: "ประเภทครุภัณฑ์ (20 ประเภท)",
@@ -131,7 +135,7 @@ for (const [assetClass, fields] of Object.entries(ASSET_DETAIL_FIELDS)) {
   }
 }
 
-const DETAIL_IMPORT_COLUMNS: ImportColumn[] = DETAIL_COLUMNS.map((column) => {
+const DETAIL_IMPORT_COLUMNS: ColumnInfo[] = DETAIL_COLUMNS.map((column) => {
   const info = DETAIL_COLUMN_INFO.get(column);
   const format = info?.type === "date" ? "YYYY-MM-DD" : info?.type === "number" ? "ตัวเลข" : "ข้อความ";
   return {
@@ -166,13 +170,97 @@ const COLUMN_ORDER = [
 
 const ALL_COLUMNS = [...CORE_COLUMNS, ...DETAIL_IMPORT_COLUMNS];
 
+/** หัวคอลัมน์ภาษาไทย (คอลัมน์ข้อมูลเฉพาะใช้ชื่อช่องในแบบฟอร์ม) */
+const THAI_HEADERS: Record<string, string> = {
+  id: "รหัสอ้างอิงในระบบ",
+  work_group_id: "รหัสกลุ่มงาน",
+  work_group_name: "ชื่อกลุ่มงาน",
+  asset_registration_no: "เลขครุภัณฑ์",
+  asset_name: "ชื่อครุภัณฑ์",
+  asset_class: "ประเภทครุภัณฑ์",
+  asset_category: "หมวดคอมพิวเตอร์",
+  asset_group: "กลุ่มย่อยเดิม",
+  device_type: "ประเภทอุปกรณ์",
+  subtype_id: "รหัสประเภทย่อย",
+  manufacturer_brand: "ยี่ห้อ",
+  manufacturer_model: "รุ่น",
+  manufacturer_specification: "คุณลักษณะ",
+  serial_number: "หมายเลขเครื่อง",
+  operating_system: "ระบบปฏิบัติการ",
+  operating_system_version: "รุ่นระบบปฏิบัติการ",
+  windows_license_status: "สถานะลิขสิทธิ์ Windows",
+  private_ip: "IP ภายใน",
+  public_ip: "IP สาธารณะ",
+  owner_name: "ผู้รับผิดชอบ",
+  location_detail: "ที่ตั้ง",
+  current_status: "สถานะ",
+  purchase_price: "ราคาที่ได้มา (บาท)",
+  purchase_date: "วันที่ได้มา",
+  purchase_order_no: "เลขที่สัญญา/ใบสั่งซื้อ",
+  maintenance_start_date: "วันเริ่ม MA",
+  maintenance_end_date: "วันสิ้นสุด MA",
+  installed_at: "วันที่ติดตั้ง/เริ่มใช้งาน",
+  usage_description: "ลักษณะการใช้งาน",
+  useful_life_years: "อายุการใช้งาน (ปี)",
+  asset_code_prefix: "รหัสหน่วยงาน (นำหน้าเลขครุภัณฑ์)",
+  asset_accounting_code: "รหัสสินทรัพย์",
+  funding_source: "แหล่งเงิน",
+  acquisition_method: "วิธีการได้มา",
+  vendor_name: "ผู้ขาย/ผู้รับจ้าง/ผู้บริจาค",
+  warranty_end_date: "วันสิ้นสุดการรับประกัน",
+  unit_name: "หน่วยนับ",
+  money_interface_type: MONEY_INTERFACE_TYPE_TITLE,
+  utility_system: "ระบบสาธารณูปโภค / ชนิดอุปกรณ์ไฟฟ้า",
+};
+
 export const IMPORT_COLUMNS: ImportColumn[] = COLUMN_ORDER.map((column) => {
   const found = ALL_COLUMNS.find((item) => item.column === column);
   if (!found) throw new Error(`ไม่มีคำอธิบายของคอลัมน์ ${column} ใน lib/asset-import-columns.ts`);
-  return found;
+  const thai = THAI_HEADERS[column] ?? found.label;
+  return { ...found, header: found.requirement === "required" ? `${thai} *` : thai };
 });
 
 export const IMPORT_HEADERS = IMPORT_COLUMNS.map((item) => item.column);
+export const IMPORT_THAI_HEADERS = IMPORT_COLUMNS.map((item) => item.header);
+
+const headerKey = (value: string) => value.replace(/\*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+const HEADER_LOOKUP = new Map<string, string>(
+  IMPORT_COLUMNS.flatMap((item) => [[headerKey(item.header), item.column], [headerKey(item.column), item.column]])
+);
+
+/** หัวคอลัมน์ในไฟล์ (ไทยหรือรหัส ไม่สน * ช่องว่าง และตัวพิมพ์) → รหัสคอลัมน์ หรือ null ถ้าไม่รู้จัก */
+export function resolveImportHeader(raw: string) {
+  return HEADER_LOOKUP.get(headerKey(raw)) ?? null;
+}
+
+/** หัวคอลัมน์ภาษาไทยของรหัส (ใช้แสดงในคู่มือ) */
+export function importHeaderOf(column: string) {
+  return IMPORT_COLUMNS.find((item) => item.column === column)?.header ?? column;
+}
+
+/** ชื่อไทยแบบไม่มี * สำหรับข้อความแจ้งเตือน */
+export function importLabelOf(column: string) {
+  return importHeaderOf(column).replace(/\s*\*$/, "");
+}
+
+/** แปลงทุกแถวให้ใช้รหัสคอลัมน์ และคืนรายชื่อคอลัมน์ที่ไม่รู้จัก */
+export function normalizeImportRows(rows: ReadonlyArray<Record<string, unknown>>) {
+  const headers = rows.length ? Object.keys(rows[0]) : [];
+  const mapping = headers.map((header) => [header, resolveImportHeader(header)] as const);
+  const unknownColumns = mapping.filter(([header, column]) => header.trim() && !column).map(([header]) => header);
+  const normalized = rows.map((row) => {
+    const out: Record<string, string> = {};
+    for (const [header, column] of mapping) {
+      if (!column) continue;
+      const value = row[header];
+      const text = value === undefined || value === null ? "" : String(value);
+      // ถ้ามีทั้งหัวไทยและรหัสของคอลัมน์เดียวกัน ใช้ช่องที่มีค่า
+      if (!(column in out) || (!out[column].trim() && text.trim())) out[column] = text;
+    }
+    return out;
+  });
+  return { rows: normalized, unknownColumns };
+}
 
 export function importSampleRow(values: Record<string, string>) {
   return IMPORT_HEADERS.map((header) => values[header] ?? "");

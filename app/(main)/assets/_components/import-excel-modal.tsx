@@ -14,7 +14,13 @@ import type { FacilityWorkGroupOption } from "@/lib/facility-work-groups";
 import { useEscapeToClose } from "@/app/_components/ui/use-escape-to-close";
 import { useModalA11y } from "@/app/_components/ui/use-modal-a11y";
 
+type ImportIssue = { row: number; assetName: string; missing: string[]; duplicates: string[]; error?: string };
+
+/** ผลขั้นตรวจสอบไฟล์ (ไม่มีการบันทึก) */
+type CheckResult = { total: number; ready: number; problems: number; issues: ImportIssue[]; unknownColumns?: string[] };
+
 type ImportResult = {
+  issues?: ImportIssue[];
   created: number;
   updated: number;
   skipped: number;
@@ -40,6 +46,7 @@ export default function ImportExcelModal({
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [check, setCheck] = useState<CheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -50,30 +57,34 @@ export default function ImportExcelModal({
     ? workGroups.filter((workGroup) => String(workGroup.facilityId) === facilityId)
     : [];
 
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (loading) return;
+  async function send(mode: "check" | "import") {
     if (!file || !facilityId) {
       setError("กรุณาเลือกไฟล์และหน่วยบริการ");
-      return;
+      return null;
     }
-
-    setLoading(true);
-    setError(null);
-    setResult(null);
     const formData = new FormData();
     formData.append("file", file);
     formData.append("facilityId", facilityId);
+    if (mode === "check") formData.append("mode", "check");
+    const response = await fetch(withBasePath("/api/import/assets/"), { method: "POST", body: formData });
+    const data = await response.json();
+    if (!response.ok) {
+      setError(data.error ?? (mode === "check" ? "ตรวจสอบไฟล์ไม่สำเร็จ" : "เกิดข้อผิดพลาดในการนำเข้า"));
+      return null;
+    }
+    return data;
+  }
 
+  /** ขั้นที่ 1 (ทุกครั้ง): ตรวจข้อมูลจำเป็นและข้อมูลซ้ำทั้งไฟล์ ยังไม่บันทึก */
+  async function handleCheck(event: React.FormEvent) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    setCheck(null);
     try {
-      const response = await fetch(withBasePath("/api/import/assets/"), { method: "POST", body: formData });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data.error ?? "เกิดข้อผิดพลาดในการนำเข้า");
-        return;
-      }
-      setResult(data);
-      if (data.created + data.updated > 0) router.refresh();
+      const data = await send("check");
+      if (data) setCheck(data);
     } catch {
       setError("เกิดข้อผิดพลาดในการอัปโหลดไฟล์");
     } finally {
@@ -81,11 +92,35 @@ export default function ImportExcelModal({
     }
   }
 
+  /** ขั้นที่ 2: นำเข้าจริง (เซิร์ฟเวอร์ตรวจซ้ำอีกครั้ง แถวที่มีปัญหาถูกข้าม) */
+  async function handleImport() {
+    if (loading || !check) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await send("import");
+      if (data) {
+        setResult(data);
+        if (data.created + data.updated > 0) router.refresh();
+      }
+    } catch {
+      setError("เกิดข้อผิดพลาดในการอัปโหลดไฟล์");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function resetCheck() {
+    setCheck(null);
+    setError(null);
+  }
+
   function handleClose() {
     if (loading) return;
     setOpen(false);
     setFile(null);
     setResult(null);
+    setCheck(null);
     setError(null);
     setFacilityId(fixedFacilityId ? String(fixedFacilityId) : "");
     if (fileRef.current) fileRef.current.value = "";
@@ -129,15 +164,15 @@ export default function ImportExcelModal({
             </div>
 
             {!result ? (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleCheck} className="space-y-4">
                 {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
                 <ImportRequiredRules compact />
 
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-                  <p className="font-bold">การใช้คอลัมน์ <code className="rounded bg-white px-1 py-0.5">id</code></p>
-                  <p className="mt-1 leading-6"><strong>เว้นว่าง</strong> สำหรับเพิ่มครุภัณฑ์ใหม่ ระบบจะสร้าง id ให้เองหลังบันทึกข้อมูล ส่วนการ <strong>แก้ไขรายการเดิม</strong> ต้องใส่ id ที่ได้จากการ Export CSV ของระบบ และ id นั้นต้องอยู่ในหน่วยบริการที่เลือกเท่านั้น</p>
-                  <p className="mt-1 text-xs leading-5">ห้ามคาดเดาหรือกรอก id ใหม่เอง เพราะระบบจะไม่พบรายการสำหรับอัปเดตและจะข้ามแถวนั้น</p>
+                  <p className="font-bold">การใช้คอลัมน์ รหัสอ้างอิงในระบบ</p>
+                  <p className="mt-1 leading-6"><strong>เว้นว่าง</strong> สำหรับเพิ่มครุภัณฑ์ใหม่ ระบบจะสร้างรหัสให้เองหลังบันทึกข้อมูล ส่วนการ <strong>แก้ไขรายการเดิม</strong> ต้องใส่รหัสที่ได้จากการส่งออก CSV ของระบบ และรหัสนั้นต้องอยู่ในหน่วยบริการที่เลือกเท่านั้น</p>
+                  <p className="mt-1 text-xs leading-5">ห้ามคาดเดาหรือกรอกรหัสใหม่เอง เพราะระบบจะไม่พบรายการสำหรับอัปเดตและจะข้ามแถวนั้น</p>
                 </div>
 
                 <div className="space-y-1">
@@ -148,7 +183,7 @@ export default function ImportExcelModal({
                     id={`${titleId}-facility`}
                     disabled={loading || fixedFacilityId !== undefined}
                     value={facilityId}
-                    onChange={setFacilityId}
+                    onChange={(value) => { setFacilityId(value); resetCheck(); }}
                     facilities={facilities.map((facility) => ({ id: facility.id, name: facility.name, typecode: facility.typecode, districtName: facility.district_name }))}
                     placeholder="พิมพ์ค้นหาหน่วยบริการ…"
                     required
@@ -160,8 +195,8 @@ export default function ImportExcelModal({
                     <div className="border-b border-amber-200 px-4 py-3">
                       <p className="text-sm font-bold text-amber-950">Work Group ของ {selectedFacility?.name ?? "หน่วยบริการที่เลือก"}</p>
                       <p className="mt-1 text-xs leading-5 text-amber-900">
-                        กรอกตัวเลขในคอลัมน์ <code className="rounded bg-white px-1 py-0.5">work_group_id</code>
-                        {" "}หรือพิมพ์ชื่อกลุ่มงานในคอลัมน์ <code className="rounded bg-white px-1 py-0.5">work_group_name</code> ก็ได้
+                        กรอกตัวเลขในคอลัมน์ <strong>รหัสกลุ่มงาน</strong>
+                        {" "}หรือพิมพ์ชื่อในคอลัมน์ <strong>ชื่อกลุ่มงาน</strong> ก็ได้
                         {" "}(จำเป็นเฉพาะหน่วยบริการที่มีกลุ่มงาน)
                       </p>
                     </div>
@@ -170,7 +205,7 @@ export default function ImportExcelModal({
                         <table className="w-full text-left text-sm">
                           <thead className="sticky top-0 bg-amber-50 text-xs text-amber-950">
                             <tr>
-                              <th className="px-4 py-2 font-semibold">work_group_id</th>
+                              <th className="px-4 py-2 font-semibold">รหัสกลุ่มงาน</th>
                               <th className="px-4 py-2 font-semibold">ชื่อกลุ่มงาน</th>
                             </tr>
                           </thead>
@@ -185,7 +220,7 @@ export default function ImportExcelModal({
                         </table>
                       </div>
                     ) : (
-                      <p className="px-4 py-3 text-sm text-amber-900">หน่วยบริการนี้ยังไม่มีกลุ่มงานที่เปิดใช้งาน จึงเว้นคอลัมน์ <code className="rounded bg-white px-1 py-0.5">work_group_id</code> ว่างได้</p>
+                      <p className="px-4 py-3 text-sm text-amber-900">หน่วยบริการนี้ยังไม่มีกลุ่มงานที่เปิดใช้งาน จึงเว้นคอลัมน์ รหัสกลุ่มงาน ว่างได้</p>
                     )}
                   </section>
                 )}
@@ -202,12 +237,12 @@ export default function ImportExcelModal({
                     type="file"
                     accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     required
-                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                    onChange={(event) => { setFile(event.target.files?.[0] ?? null); resetCheck(); }}
                     className="w-full text-sm"
                   />
                   <p className="text-xs leading-5" style={{ color: "var(--muted)" }}>
                     ข้อมูลที่ต้องกรอกดูตาราง ข้อมูลที่ต้องกรอก ด้านบน ·
-                    เว้น <code className="rounded bg-stone-100 px-1 py-0.5">id</code> ว่าง = เพิ่มรายการใหม่, ใส่ id = แก้ไขรายการเดิม ·
+                    หัวคอลัมน์ภาษาไทยตามไฟล์ต้นแบบ (ใช้ไฟล์รหัสภาษาอังกฤษเดิมได้) · เว้นรหัสอ้างอิงในระบบว่าง = เพิ่มรายการใหม่ ·
                     วันที่ใช้ ค.ศ. รูปแบบ YYYY-MM-DD · ราคาไม่ต้องใส่คอมมา ·
                     คำอธิบายครบทุกคอลัมน์อยู่ในชีต “คำอธิบายคอลัมน์” และ “ข้อมูลที่ต้องกรอก” ของไฟล์ Excel ต้นแบบ และในคู่มือด้านล่าง
                   </p>
@@ -233,15 +268,23 @@ export default function ImportExcelModal({
                   </Link>
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="primary-action"
-                  >
-                    <AppIcon name={loading ? "refresh" : "upload"} size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
-                    {loading ? "กำลังนำเข้า…" : "นำเข้าข้อมูล"}
-                  </button>
+                {check && <CheckReport check={check} />}
+
+                <div className="flex flex-wrap gap-3 pt-2">
+                  {!check ? (
+                    <button type="submit" disabled={loading} className="primary-action">
+                      <AppIcon name={loading ? "refresh" : "clipboard-check"} size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
+                      {loading ? "กำลังตรวจสอบ…" : "1. ตรวจสอบไฟล์"}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" onClick={handleImport} disabled={loading || check.ready === 0} className="primary-action">
+                        <AppIcon name={loading ? "refresh" : "upload"} size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
+                        {loading ? "กำลังนำเข้า…" : `2. นำเข้า ${check.ready.toLocaleString("th-TH")} รายการที่ผ่าน`}
+                      </button>
+                      <button type="submit" disabled={loading} className="secondary-action">ตรวจใหม่</button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={handleClose}
@@ -251,6 +294,9 @@ export default function ImportExcelModal({
                     ยกเลิก
                   </button>
                 </div>
+                {check && check.problems > 0 && check.ready > 0 && (
+                  <p className="text-xs text-amber-800">แถวที่มีปัญหา {check.problems.toLocaleString("th-TH")} รายการจะถูกข้าม แก้ในไฟล์แล้วเลือกไฟล์ใหม่ หรือกดนำเข้าเฉพาะรายการที่ผ่านก่อนก็ได้</p>
+                )}
               </form>
             ) : (
               <div className="space-y-4">
@@ -270,7 +316,9 @@ export default function ImportExcelModal({
                     </p>
                   </div>
                 )}
-                {result.errors.length > 0 && (
+                {(result.issues?.length ?? 0) > 0 ? (
+                  <IssueTable issues={result.issues ?? []} title="แถวที่ข้าม" />
+                ) : result.errors.length > 0 && (
                   <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">
                     <p className="font-bold text-red-700">แถวที่มีข้อผิดพลาด</p>
                     <ul className="mt-2 space-y-1 text-xs text-red-600">
@@ -288,5 +336,58 @@ export default function ImportExcelModal({
         document.body
       )}
     </>
+  );
+}
+
+function IssueTable({ issues, title }: { issues: ImportIssue[]; title: string }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-red-200">
+      <p className="bg-red-50 px-4 py-2 text-sm font-bold text-red-800">{title} ({issues.length.toLocaleString("th-TH")} แถว)</p>
+      <div className="max-h-72 overflow-auto bg-white">
+        <table className="w-full text-left text-xs">
+          <thead className="sticky top-0 bg-red-50 text-red-900">
+            <tr>
+              <th className="px-3 py-2 font-semibold">แถว</th>
+              <th className="px-3 py-2 font-semibold">ชื่อครุภัณฑ์</th>
+              <th className="px-3 py-2 font-semibold">ข้อมูลจำเป็นที่ขาด</th>
+              <th className="px-3 py-2 font-semibold">ข้อมูลซ้ำ / ข้อผิดพลาด</th>
+            </tr>
+          </thead>
+          <tbody>
+            {issues.map((issue) => (
+              <tr key={issue.row} className="border-t border-red-50 align-top">
+                <td className="px-3 py-2 tabular-nums">{issue.row}</td>
+                <td className="px-3 py-2">{issue.assetName || <span className="text-[var(--muted)]">(ไม่มีชื่อ)</span>}</td>
+                <td className="px-3 py-2 text-red-700">{issue.missing.join(", ") || "–"}</td>
+                <td className="px-3 py-2 text-red-700">{[...issue.duplicates, ...(issue.error ? [issue.error] : [])].join(" · ") || "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CheckReport({ check }: { check: CheckResult }) {
+  return (
+    <section aria-live="polite" className="space-y-3">
+      <div className={`rounded-xl border p-4 text-sm ${check.problems ? "border-amber-200 bg-amber-50" : "border-green-200 bg-green-50"}`}>
+        <p className={`font-bold ${check.problems ? "text-amber-900" : "text-green-800"}`}>
+          {check.problems ? "ตรวจพบข้อมูลที่ต้องแก้ไข" : "ตรวจสอบแล้ว ไม่พบข้อมูลซ้ำหรือข้อมูลจำเป็นที่ขาด"}
+        </p>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+          <p className="rounded-lg bg-white px-2 py-2">ทั้งหมด<br /><strong>{check.total.toLocaleString("th-TH")}</strong> แถว</p>
+          <p className="rounded-lg bg-white px-2 py-2 text-green-700">พร้อมนำเข้า<br /><strong>{check.ready.toLocaleString("th-TH")}</strong> แถว</p>
+          <p className="rounded-lg bg-white px-2 py-2 text-red-700">มีปัญหา<br /><strong>{check.problems.toLocaleString("th-TH")}</strong> แถว</p>
+        </div>
+      </div>
+      {(check.unknownColumns?.length ?? 0) > 0 && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          คอลัมน์ที่ระบบไม่รู้จัก (จะไม่ถูกนำเข้า): {check.unknownColumns?.join(", ")} — ตรวจการสะกดกับไฟล์ต้นแบบ
+        </p>
+      )}
+      {check.issues.length > 0 && <IssueTable issues={check.issues} title="แถวที่มีปัญหา" />}
+    </section>
   );
 }

@@ -7,12 +7,9 @@ import { ImportRequiredRules } from "@/app/(main)/assets/_components/import-requ
 import { getCurrentUser } from "@/lib/auth";
 import { withBasePath } from "@/lib/base-path";
 import { listAssetSubtypes } from "@/lib/asset-extensions";
+import { importHeaderOf } from "@/lib/asset-import-columns";
 import { ADD_METHODS, ASSET_ADD_GUIDE, CSV_STEPS, FORM_STEPS, IMPORT_ERRORS, type GuideStep } from "@/lib/help/asset-add-guide";
 import { hasPermission } from "@/lib/role-permissions";
-
-function Code({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800">{children}</code>;
-}
 
 function StepList({ steps }: { steps: readonly GuideStep[] }) {
   return (
@@ -111,7 +108,7 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-sm font-semibold">{item.categoryId}</span>
                   <span className="min-w-0 flex-1">
                     <span className="font-semibold">{item.label}</span>
-                    <span className="ml-2 text-xs text-[var(--muted)]">asset_class = {item.value}</span>
+                    <span className="ml-2 text-xs text-[var(--muted)]">ประเภทครุภัณฑ์ = {item.value}</span>
                     <span className="block truncate text-xs text-[var(--muted)]">เช่น {item.examples.join(" · ")}</span>
                   </span>
                   <AppIcon name="chevron-right" size={16} className="shrink-0 transition-transform group-open:rotate-90" />
@@ -140,12 +137,12 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
                       <h3 className="text-sm font-semibold">ช่องข้อมูลเฉพาะ (ฟอร์ม / คอลัมน์ CSV)</h3>
                       <ul className="mt-1.5 space-y-1 text-sm">
                         {item.detailFields.map((field) => (
-                          <li key={field.key}>{field.label} · <Code>{field.key}</Code>{field.type === "date" ? " (YYYY-MM-DD)" : field.type === "number" ? " (ตัวเลข)" : ""}</li>
+                          <li key={field.key}>{field.label}{field.type === "date" ? " (YYYY-MM-DD)" : field.type === "number" ? " (ตัวเลข)" : ""}</li>
                         ))}
-                        {item.value === "IT" && <li>ประเภทคอมพิวเตอร์ใช้ส่วนข้อมูล IT แทน: <Code>asset_category</Code> <Code>device_type</Code> <Code>windows_license_status</Code> <Code>operating_system</Code> <Code>private_ip</Code></li>}
+                        {item.value === "IT" && <li>ประเภทคอมพิวเตอร์ใช้ส่วนข้อมูล IT แทน: {["asset_category", "device_type", "windows_license_status", "operating_system", "private_ip"].map(importHeaderOf).join(" · ")}</li>}
                       </ul>
                       {item.value !== "IT" && (
-                        <p className="mt-1.5 text-sm text-[var(--muted)]">ประเภทย่อย (<Code>subtype_id</Code>): {itemSubtypes.length ? itemSubtypes.map((subtype) => `${subtype.id} = ${subtype.name}`).join(" · ") : "ยังไม่มี เว้นว่างได้"}</p>
+                        <p className="mt-1.5 text-sm text-[var(--muted)]">ประเภทย่อย (คอลัมน์ รหัสประเภทย่อย): {itemSubtypes.length ? itemSubtypes.map((subtype) => `${subtype.id} = ${subtype.name}`).join(" · ") : "ยังไม่มี เว้นว่างได้"}</p>
                       )}
                     </div>
                   </div>
@@ -156,15 +153,15 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
                     </div>
                     <div className="overflow-x-auto rounded-lg border border-black/10">
                       <table className="min-w-full text-left text-sm">
-                        <thead className="bg-slate-50 text-xs text-[var(--muted)]"><tr><th className="px-3 py-2 font-semibold">คอลัมน์</th><th className="px-3 py-2 font-semibold">ค่าตัวอย่าง</th></tr></thead>
+                        <thead className="bg-slate-50 text-xs text-[var(--muted)]"><tr><th className="px-3 py-2 font-semibold">หัวคอลัมน์</th><th className="px-3 py-2 font-semibold">ค่าตัวอย่าง</th></tr></thead>
                         <tbody>
                           {sample.map(([column, value]) => (
-                            <tr key={column} className="border-t border-black/5"><td className="px-3 py-1.5"><Code>{column}</Code></td><td className="px-3 py-1.5">{value}</td></tr>
+                            <tr key={column} className="border-t border-black/5"><td className="px-3 py-1.5 font-medium">{importHeaderOf(column)}</td><td className="px-3 py-1.5">{value}</td></tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    <p className="text-xs text-[var(--muted)]">ไฟล์ตัวอย่างมีหัวคอลัมน์ครบทุกคอลัมน์ เปลี่ยนค่าเป็นข้อมูลจริง แล้วเพิ่ม work_group_id หรือ work_group_name ถ้าหน่วยงานมีกลุ่มงาน</p>
+                    <p className="text-xs text-[var(--muted)]">ไฟล์ตัวอย่างมีหัวคอลัมน์ครบทุกคอลัมน์ เปลี่ยนค่าเป็นข้อมูลจริง แล้วเพิ่ม รหัสกลุ่มงาน หรือ ชื่อกลุ่มงาน ถ้าหน่วยงานมีกลุ่มงาน</p>
                   </div>
                 </div>
               </details>
@@ -184,8 +181,8 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
         <ImportRequiredRules />
         <StepList steps={CSV_STEPS} />
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
-          <p className="font-semibold">การใช้คอลัมน์ id</p>
-          <p>เว้นว่าง = เพิ่มรายการใหม่ · ใส่ id จากไฟล์ส่งออก = แก้ไขรายการเดิม · ห้ามคิด id เอง ระบบจะข้ามแถวที่หา id ไม่พบหรืออยู่คนละหน่วยบริการ</p>
+          <p className="font-semibold">การใช้คอลัมน์ รหัสอ้างอิงในระบบ</p>
+          <p>เว้นว่าง = เพิ่มรายการใหม่ · ใส่รหัสจากไฟล์ส่งออก = แก้ไขรายการเดิม · ห้ามคิดรหัสเอง ระบบจะข้ามแถวที่หารหัสไม่พบ อยู่คนละหน่วยบริการ หรือรหัสซ้ำกันในไฟล์</p>
         </div>
       </section>
 

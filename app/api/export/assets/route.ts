@@ -1,5 +1,5 @@
 import { toCsv } from "@/lib/csv";
-import { IMPORT_COLUMNS, IMPORT_HEADERS, IMPORT_REQUIRED_RULES, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
+import { IMPORT_COLUMNS, IMPORT_HEADERS, IMPORT_REQUIRED_RULES, IMPORT_THAI_HEADERS, importHeaderOf, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
 import { writeWorkbook, type Cell } from "@/lib/xlsx-writer";
 import { DETAIL_COLUMNS } from "@/lib/asset-details";
 import { assetClassSampleRow } from "@/lib/help/asset-add-guide";
@@ -52,18 +52,18 @@ function templateWorkbookResponse() {
   const wrap = { ...text, wrap: true };
 
   const dataSheet: Cell[][] = [
-    IMPORT_HEADERS.map((column) => ({ v: column, s: header })),
+    IMPORT_THAI_HEADERS.map((column) => ({ v: column, s: header })),
     IMPORT_SAMPLE_ROWS[0].map((value) => ({ v: value, s: text })),
   ];
 
   const docRows: Cell[][] = [
     [{ v: "คำอธิบายคอลัมน์ไฟล์นำเข้าทรัพย์สิน (ATACS)", s: { bold: true, size: 13 } }],
-    [{ v: "กรอกข้อมูลในชีต “ข้อมูล” · ห้ามแก้ชื่อหัวคอลัมน์ · ลบแถวตัวอย่างออกก่อนนำเข้าจริง · วันที่ทุกช่องใช้ ค.ศ. รูปแบบ YYYY-MM-DD", s: { size: 10 } }],
+    [{ v: "กรอกข้อมูลในชีต “ข้อมูล” · ห้ามแก้ชื่อหัวคอลัมน์ (หัวที่มี * จำเป็นต้องกรอก) · ลบแถวตัวอย่างออกก่อนนำเข้าจริง · วันที่ทุกช่องใช้ ค.ศ. รูปแบบ YYYY-MM-DD", s: { size: 10 } }],
     [{ v: "ตอนแก้ไขข้อมูลเดิม ให้ส่งออกข้อมูลปัจจุบันจากระบบมาแก้แล้วนำเข้ากลับ (คอลัมน์ id จะถูกใช้ระบุรายการ)", s: { size: 10 } }],
     [null],
     [
-      { v: "คอลัมน์", s: header },
-      { v: "ความหมาย", s: header },
+      { v: "หัวคอลัมน์", s: header },
+      { v: "รหัสคอลัมน์ (ใช้แทนได้)", s: header },
       { v: "ความจำเป็น", s: header },
       { v: "รูปแบบ", s: header },
       { v: "ค่าที่อนุญาต", s: header },
@@ -71,8 +71,8 @@ function templateWorkbookResponse() {
       { v: "หมายเหตุ", s: header },
     ],
     ...IMPORT_COLUMNS.map((column) => [
+      { v: column.header, s: wrap },
       { v: column.column, s: text },
-      { v: column.label, s: wrap },
       { v: REQUIREMENT_LABELS[column.requirement], s: text },
       { v: column.format, s: wrap },
       { v: column.allowed ?? "", s: wrap },
@@ -87,7 +87,7 @@ function templateWorkbookResponse() {
     [{ v: "เมื่อ", s: header }, { v: "ต้องกรอกคอลัมน์", s: header }, { v: "ค่าที่ใช้", s: header }],
     ...IMPORT_REQUIRED_RULES.map((rule) => [
       { v: rule.when, s: wrap },
-      { v: rule.columns.join(" หรือ "), s: wrap },
+      { v: rule.columns.map(importHeaderOf).join(" หรือ "), s: wrap },
       { v: rule.detail, s: wrap },
     ]),
   ];
@@ -99,7 +99,7 @@ function templateWorkbookResponse() {
       name: "คำอธิบายคอลัมน์",
       rows: docRows,
       freezeRows: 5,
-      cols: [26, 30, 14, 24, 52, 24, 60],
+      cols: [30, 26, 14, 24, 52, 24, 60],
       merges: ["A1:G1", "A2:G2", "A3:G3"],
     },
   ]);
@@ -143,8 +143,8 @@ export async function GET(req: NextRequest) {
     const assetClass = searchParams.get("class");
     const classRow = assetClass ? assetClassSampleRow(assetClass) : null;
     if (assetClass && !classRow) return NextResponse.json({ error: "ไม่รู้จักประเภทครุภัณฑ์" }, { status: 400 });
-    if (classRow) return csvResponse([IMPORT_HEADERS, classRow], `atacs-assets-import-example-${assetClass}.csv`);
-    return csvResponse([IMPORT_HEADERS, ...IMPORT_SAMPLE_ROWS], "atacs-assets-import-example.csv");
+    if (classRow) return csvResponse([IMPORT_THAI_HEADERS, classRow], `atacs-assets-import-example-${assetClass}.csv`);
+    return csvResponse([IMPORT_THAI_HEADERS, ...IMPORT_SAMPLE_ROWS], "atacs-assets-import-example.csv");
   }
   if (template === "xlsx") {
     return templateWorkbookResponse();
@@ -210,5 +210,6 @@ export async function GET(req: NextRequest) {
   ]);
 
   const today = todayBangkok();
-  return csvResponse([IMPORT_HEADERS, ...rows], `atacs-assets-${today}.csv`);
+  // ไฟล์ส่งออกใช้หัวคอลัมน์ภาษาไทยเหมือนไฟล์ต้นแบบ แก้แล้วนำเข้ากลับได้ทันที
+  return csvResponse([IMPORT_THAI_HEADERS, ...rows], `atacs-assets-${today}.csv`);
 }

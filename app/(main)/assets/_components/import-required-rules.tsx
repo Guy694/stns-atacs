@@ -1,4 +1,4 @@
-import { IMPORT_REQUIRED_RULES } from "@/lib/asset-import-columns";
+import { IMPORT_REQUIRED_RULES, importHeaderOf } from "@/lib/asset-import-columns";
 
 /** ตารางสรุปข้อมูลที่ต้องกรอกในไฟล์นำเข้า (ใช้ในหน้าต่างนำเข้าและหน้าคู่มือ) */
 export function ImportRequiredRules({ compact = false }: { compact?: boolean }) {
@@ -10,7 +10,7 @@ export function ImportRequiredRules({ compact = false }: { compact?: boolean }) 
       </div>
       <table className="min-w-full text-left text-sm">
         <thead className="border-y border-rose-100 text-xs text-[var(--muted)]">
-          <tr><th className="px-4 py-2 font-semibold">เมื่อ</th><th className="px-4 py-2 font-semibold">ต้องกรอกคอลัมน์</th>{!compact && <th className="px-4 py-2 font-semibold">ค่าที่ใช้</th>}</tr>
+          <tr><th className="px-4 py-2 font-semibold">เมื่อ</th><th className="px-4 py-2 font-semibold">ต้องกรอกคอลัมน์ (หัวคอลัมน์ในไฟล์)</th>{!compact && <th className="px-4 py-2 font-semibold">ค่าที่ใช้</th>}</tr>
         </thead>
         <tbody>
           {IMPORT_REQUIRED_RULES.map((rule) => (
@@ -18,7 +18,7 @@ export function ImportRequiredRules({ compact = false }: { compact?: boolean }) 
               <td className="px-4 py-2 font-medium">{rule.when}</td>
               <td className="px-4 py-2">
                 {rule.columns.map((column, index) => (
-                  <span key={column}>{index > 0 && <span className="text-[var(--muted)]"> หรือ </span>}<code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-800">{column}</code></span>
+                  <span key={column}>{index > 0 && <span className="text-[var(--muted)]"> หรือ </span>}<span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-800">{importHeaderOf(column)}</span></span>
                 ))}
                 {compact && <span className="mt-0.5 block text-xs text-[var(--muted)]">{rule.detail}</span>}
               </td>
