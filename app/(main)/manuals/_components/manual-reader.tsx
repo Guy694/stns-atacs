@@ -155,6 +155,12 @@ export function ManualReader() {
             ))}
           </div>
 
+          {topic.guideLink && (
+            <a href={withBasePath(topic.guideLink.href)} className="secondary-action mt-7 gap-2">
+              <AppIcon name="file-text" size={16} /> {topic.guideLink.label}
+            </a>
+          )}
+
           <div className="mt-7 rounded-lg bg-[var(--neutral-bg)] p-4 text-sm leading-7">
             <p className="font-semibold">ข้อควรรู้</p>
             <p className="mt-1 max-w-[75ch] text-[var(--neutral-text)]">{topic.note}</p>

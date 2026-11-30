@@ -225,6 +225,9 @@ export default function ImportExcelModal({
                   <Link href="/assets/import-guide" className="inline-flex items-center gap-1.5" style={{ color: "var(--accent)" }}>
                     <AppIcon name="file-text" className="h-3.5 w-3.5" /> อ่านคู่มือและคำอธิบายคอลัมน์ทั้งหมด
                   </Link>
+                  <Link href="/assets/add-guide/#csv" className="inline-flex items-center gap-1.5" style={{ color: "var(--accent)" }}>
+                    <AppIcon name="file-text" className="h-3.5 w-3.5" /> ขั้นตอนนำเข้าและไฟล์ตัวอย่างแยกตามประเภทครุภัณฑ์
+                  </Link>
                 </div>
 
                 <div className="flex gap-3 pt-2">

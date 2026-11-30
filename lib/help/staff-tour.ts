@@ -36,7 +36,22 @@ function areaSteps(audience: "provincial" | "district", links: Map<string, strin
   return steps;
 }
 
-function adminSteps(links: Map<string, string>): StaffTourStep[] {
+const ADD_GUIDE: StaffTourStep = {
+  href: "/assets/add-guide",
+  target: "add-guide",
+  title: "คู่มือเพิ่มครุภัณฑ์",
+  instructions: [
+    "เลือกวิธีเพิ่ม: กรอกแบบฟอร์มทีละรายการ หรือนำเข้า CSV / Excel ครั้งละหลายรายการ",
+    "กดชื่อประเภทครุภัณฑ์เพื่อดูช่องที่ต้องกรอกเพิ่ม อายุการใช้งาน และดาวน์โหลดไฟล์ CSV ตัวอย่างของประเภทนั้น",
+    "ในฟอร์มเพิ่มทรัพย์สินมีลิงก์ วิธีกรอกประเภทนี้ ใต้ช่องประเภท เปิดคู่มือในแท็บใหม่ได้โดยข้อมูลที่กรอกไม่หาย",
+  ],
+};
+
+function addGuideStep(context: NavContext) {
+  return context.grantedPermissions.includes("assets.create") ? [ADD_GUIDE] : [];
+}
+
+function adminSteps(links: Map<string, string>, context: NavContext): StaffTourStep[] {
   const steps: StaffTourStep[] = [OVERVIEW];
   if (links.has("admin-users")) steps.push({ href: "/admin/users", target: "users", title: "อนุมัติและดูแลผู้ใช้งาน", instructions: [
     "ตรวจคำขอที่รออนุมัติ: ชื่อ ตำแหน่ง หน่วยงาน และวิธีที่ใช้สมัคร (Username, ThaiD, Google หรือ Provider ID)",
@@ -57,6 +72,7 @@ function adminSteps(links: Map<string, string>): StaffTourStep[] {
     "กรองผู้ดำเนินการ การกระทำ ประเภทข้อมูล และช่วงวันที่ เพื่อดูว่าใครเปลี่ยนอะไรเมื่อไร",
     "ใช้ประกอบการตอบผู้ตรวจสอบ หรือส่งออกเมื่อมีสิทธิ์",
   ] });
+  steps.push(...addGuideStep(context));
   if (links.has("reports")) steps.push({ href: "/reports", target: "reports", title: "รายงานภาพรวมจังหวัด", instructions: ["เลือกมุมมองรายงานและหน่วยงาน ตรวจปีงบประมาณก่อนพิมพ์หรือส่งออก"] });
   return steps;
 }
@@ -69,6 +85,7 @@ function officerSteps(links: Map<string, string>, context: NavContext): StaffTou
     "ค้นหาด้วยชื่อ เลขทะเบียน หรือ Serial Number ก่อนเพิ่มรายการใหม่ เพื่อกันข้อมูลซ้ำ",
     "ช่องหน่วยงานและกลุ่มงานพิมพ์ค้นหาได้ เลือกจากรายการที่ขึ้นมา",
   ] });
+  if (assets && assets !== "/profile" && context.grantedPermissions.includes("assets.view")) steps.push(...addGuideStep(context));
   if (links.has("scan")) steps.push({ href: "/scan", target: "scan", title: "สแกน QR บนครุภัณฑ์", instructions: [
     "กดเปิดกล้อง แล้วกดอนุญาตเมื่อเบราว์เซอร์ถามสิทธิ์กล้อง",
     "ส่อง QR บนสติกเกอร์ ระบบจะเปิดหน้าครุภัณฑ์รายการนั้นให้",
@@ -95,7 +112,7 @@ function viewerSteps(links: Map<string, string>): StaffTourStep[] {
 export function staffTour(context: NavContext): StaffTour {
   const links = new Map(buildNavItems(context).map((item) => [item.key, item.href]));
   const role = context.user.role;
-  if (role === "admin") return { audience: "admin", steps: [...adminSteps(links), PROFILE] };
+  if (role === "admin") return { audience: "admin", steps: [...adminSteps(links, context), PROFILE] };
   if (role === "viewer") return { audience: "viewer", steps: [...viewerSteps(links), PROFILE] };
   if (links.has("provincial-staff-guide")) return { audience: "provincial", steps: areaSteps("provincial", links, context) };
   if (links.has("district-staff-guide")) return { audience: "district", steps: areaSteps("district", links, context) };

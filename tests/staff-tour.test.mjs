@@ -70,3 +70,12 @@ test("เปิดตัวกรองหรือเลือกหน่ว�
   assert.equal(resumeStaffTourIndex(tour.steps, "/facilities", "/facilities/add/"), null);
   assert.equal(resumeStaffTourIndex(tour.steps, "/reports", "/reports/"), null);
 });
+
+test("ผู้มีสิทธิ์เพิ่มทรัพย์สินได้ขั้นตอนคู่มือเพิ่มครุภัณฑ์ต่อจากทะเบียน", () => {
+  const officer = staffTour({ user: { ...user, facilityTypecode: "รพ.สต." }, menuVisibility: everyMenu, grantedPermissions: [...allPermissions, "assets.create"] });
+  assert.deepEqual(hrefs(officer).slice(0, 4), ["/dashboard", "/facilities/65", "/assets/add-guide", "/scan"]);
+  const admin = staffTour({ user: { ...user, role: "admin" }, menuVisibility: everyMenu, grantedPermissions: [...allPermissions, "assets.create"] });
+  assert.ok(hrefs(admin).includes("/assets/add-guide"));
+  const viewer = staffTour({ user: { ...user, role: "viewer", facilityTypecode: "รพ.สต." }, menuVisibility: everyMenu, grantedPermissions: [...allPermissions, "assets.create"] });
+  assert.ok(!hrefs(viewer).includes("/assets/add-guide"));
+});

@@ -638,6 +638,14 @@ export function AssetFormModal({ facilities, deviceTypes = [], workGroups = [], 
                       <option key={option.value} value={option.value}>{option.categoryId ? `${option.categoryId}. ` : ""}{option.label}</option>
                     ))}
                   </select>
+                  <a
+                    href={withBasePath(`/assets/add-guide/?type=${encodeURIComponent(assetClass)}#type-${encodeURIComponent(assetClass)}`)}
+                    target="_blank"
+                    rel="noopener"
+                    className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                  >
+                    <AppIcon name="file-text" className="h-3.5 w-3.5" /> วิธีกรอกประเภทนี้ (เปิดแท็บใหม่ ข้อมูลในฟอร์มไม่หาย)
+                  </a>
                 </div>
                 <fieldset hidden={!isIt} disabled={!isIt}>
                   <label htmlFor={`${fieldId}-assetCategory`} className="block text-sm font-medium">ลักษณะทรัพย์สิน IT <span className="text-rose-500">*</span></label>

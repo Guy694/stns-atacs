@@ -196,6 +196,11 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
         </div>
         {(canManageSubtypes || canCreateAsset || isAdmin) && (
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {canCreateAsset && (
+              <Link href="/assets/add-guide/" className="secondary-action gap-2 whitespace-nowrap" title="ขั้นตอนเพิ่มครุภัณฑ์แต่ละประเภท ทั้งแบบฟอร์มและ CSV">
+                <AppIcon name="file-text" className="h-4 w-4" /> คู่มือเพิ่มครุภัณฑ์
+              </Link>
+            )}
             {isAdmin && (
               <Link href="/assets/trash/" className="secondary-action gap-2 whitespace-nowrap" title="ทรัพย์สินที่ถูกลบ — กู้คืนได้">
                 <AppIcon name="trash" className="h-4 w-4" /> ถังขยะ

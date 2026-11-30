@@ -2,6 +2,7 @@ import { toCsv } from "@/lib/csv";
 import { IMPORT_COLUMNS, IMPORT_HEADERS, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
 import { writeWorkbook, type Cell } from "@/lib/xlsx-writer";
 import { DETAIL_COLUMNS } from "@/lib/asset-details";
+import { assetClassSampleRow } from "@/lib/help/asset-add-guide";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
@@ -127,6 +128,10 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const template = searchParams.get("template");
   if (template === "csv" || template === "1") {
+    const assetClass = searchParams.get("class");
+    const classRow = assetClass ? assetClassSampleRow(assetClass) : null;
+    if (assetClass && !classRow) return NextResponse.json({ error: "ไม่รู้จักประเภทครุภัณฑ์" }, { status: 400 });
+    if (classRow) return csvResponse([IMPORT_HEADERS, classRow], `atacs-assets-import-example-${assetClass}.csv`);
     return csvResponse([IMPORT_HEADERS, ...IMPORT_SAMPLE_ROWS], "atacs-assets-import-example.csv");
   }
   if (template === "xlsx") {

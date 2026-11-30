@@ -224,6 +224,11 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canManageAssets && (
+              <Link href="/assets/add-guide/" className="secondary-action gap-2 whitespace-nowrap" title="ขั้นตอนเพิ่มครุภัณฑ์แต่ละประเภท ทั้งแบบฟอร์มและ CSV">
+                <AppIcon name="file-text" className="h-4 w-4" /> คู่มือเพิ่มครุภัณฑ์
+              </Link>
+            )}
             {canManageAssets && (canCreateAsset || canUpdateAsset) && (
               <ImportExcelModal
                 facilities={[{ id: facilityId, name: facilityName, district_name: currentFacility.district_name }]}
