@@ -9,6 +9,7 @@ import { executeStatement, selectRows } from "@/lib/mysql";
 import { isMissingSchemaError } from "@/lib/schema-errors";
 import { secureCookiesEnabled } from "@/lib/cookie-security";
 import { googleLinkForLogin } from "@/lib/google-link";
+import { providerIdLinkForLogin } from "@/lib/provider-id-link";
 import { passwordPolicyError } from "@/lib/password-policy";
 import { readRequestIp } from "@/lib/request-ip";
 import type { LoginMethod } from "@/lib/session-meta";
@@ -64,7 +65,18 @@ type GoogleRegistrationClaim = {
   issuedAt: number;
 };
 
-export type RegistrationClaim = ThaiDRegistrationClaim | GoogleRegistrationClaim;
+type ProviderIdRegistrationClaim = {
+  provider: "providerid";
+  /** HMAC ของ account_id (lib/provider-id.ts) ไม่ใช่ค่าดิบ */
+  subjectHash: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  displayName: string;
+  issuedAt: number;
+};
+
+export type RegistrationClaim = ThaiDRegistrationClaim | GoogleRegistrationClaim | ProviderIdRegistrationClaim;
 
 function getAuthSecret() {
   const secret = process.env.AUTH_SECRET?.trim();
@@ -198,10 +210,25 @@ function decodeClaim(value: string): RegistrationClaim | null {
       provider?: string;
       cid?: string;
       googleSub?: string;
-      email?: string;
+      email?: string | null;
       displayName?: string;
       issuedAt?: number;
+      subjectHash?: string;
+      firstName?: string;
+      lastName?: string;
     };
+
+    if (payload.provider === "providerid" && payload.subjectHash && /^[0-9a-f]{64}$/.test(payload.subjectHash) && payload.displayName && payload.issuedAt) {
+      return {
+        provider: "providerid",
+        subjectHash: payload.subjectHash,
+        firstName: payload.firstName ?? "",
+        lastName: payload.lastName ?? "",
+        email: payload.email ?? null,
+        displayName: payload.displayName,
+        issuedAt: payload.issuedAt,
+      };
+    }
 
     if (
       payload.provider === "thaid" &&
@@ -526,6 +553,40 @@ export async function setPendingGoogleRegistrationClaim(googleSub: string, email
   });
 }
 
+export async function setPendingProviderIdRegistrationClaim(input: { subjectHash: string; firstName: string; lastName: string; email: string | null }) {
+  await setPendingRegistrationClaim({
+    provider: "providerid",
+    ...input,
+    displayName: normalizeDisplayName(`${input.firstName} ${input.lastName}`) || "ผู้ใช้ Provider ID",
+    issuedAt: Date.now(),
+  });
+}
+
+export async function findUserByProviderIdHash(subjectHash: string): Promise<UserRecord | null> {
+  const rows = await selectRows<UserRecord>(
+    `SELECT id, thaid_cid, thaid_cid_hash, google_sub, first_name, last_name, email, username, password_hash, role, is_active
+     FROM users WHERE provider_id_hash = ? LIMIT 1`,
+    [subjectHash]
+  );
+  return rows[0] ? hydrateUserRecord(rows[0]) : null;
+}
+
+export async function createUserFromProviderId(input: {
+  subjectHash: string;
+  firstName: string;
+  lastName: string;
+  officerPosition: string;
+  email?: string | null;
+  facilityId: number;
+}) {
+  const result = await executeStatement(
+    `INSERT INTO users (provider_id_hash, first_name, last_name, officer_position, email, role, facility_id, is_active)
+     VALUES (?, ?, ?, ?, ?, 'officer', ?, 0)`,
+    [input.subjectHash, input.firstName, input.lastName, input.officerPosition, input.email || null, input.facilityId]
+  );
+  return result.insertId;
+}
+
 export async function getPendingRegistrationClaim() {
   const cookieStore = await cookies();
   const token = cookieStore.get(REGISTRATION_COOKIE_NAME)?.value;
@@ -639,11 +700,31 @@ export async function createOfficerFromPassword(input: {
  * Called after a user signed in with the account's own method (password or ThaiD).
  * Links a Google identity that was waiting for this e-mail (see lib/google-link.ts) and drops the claim.
  */
-export async function linkPendingGoogleIdentity(user: Pick<UserRecord, "id" | "email" | "google_sub">) {
-  const googleSub = googleLinkForLogin(await getPendingRegistrationClaim(), user);
+export async function linkPendingGoogleIdentity(user: Pick<UserRecord, "id" | "email" | "google_sub" | "first_name" | "last_name">) {
+  const claim = await getPendingRegistrationClaim();
+  const googleSub = googleLinkForLogin(claim, user);
   if (googleSub) await linkGoogleIdentity(user.id, googleSub);
+  const providerId = await linkPendingProviderId(claim, user);
   await clearPendingRegistrationClaim();
-  return Boolean(googleSub);
+  return { google: Boolean(googleSub), providerId };
+}
+
+/** ผลการผูก Provider ID หลังเข้าสู่ระบบด้วยวิธีเดิม: linked | name_mismatch | taken | null (ไม่มีคำขอผูก) */
+async function linkPendingProviderId(claim: RegistrationClaim | null, user: Pick<UserRecord, "id" | "first_name" | "last_name">) {
+  const decision = providerIdLinkForLogin(claim, user);
+  if (!decision || claim?.provider !== "providerid") return null;
+  if (decision === "name_mismatch") return "name_mismatch" as const;
+  try {
+    const result = await executeStatement(
+      `UPDATE users SET provider_id_hash = ? WHERE id = ? AND (provider_id_hash IS NULL OR provider_id_hash = ?)`,
+      [claim.subjectHash, user.id, claim.subjectHash]
+    );
+    return result.affectedRows === 1 ? ("linked" as const) : ("taken" as const);
+  } catch (error) {
+    // uk_users_provider_id_hash: Provider ID นี้ผูกกับบัญชีอื่นอยู่แล้ว
+    if (error instanceof Error && /duplicate/i.test(error.message)) return "taken" as const;
+    throw error;
+  }
 }
 
 export async function linkGoogleIdentity(userId: number, googleSub: string) {

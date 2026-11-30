@@ -210,7 +210,7 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="section-title text-3xl font-semibold">สุขภาพเครื่องคอมพิวเตอร์</h1>
+          <h1 data-staff-tour="health" className="section-title text-3xl font-semibold">สุขภาพเครื่องคอมพิวเตอร์</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-[var(--muted)]">
             ข้อมูลจาก ATACS Agent ที่ติดตั้งในเครื่อง ส่งทุก 4 ชั่วโมงและทุกครั้งที่เปิดเครื่อง
           </p>

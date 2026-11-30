@@ -4,6 +4,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { getAppSetting, setAppSetting } from "@/lib/app-settings";
 import { getGoogleAuthStatus } from "@/lib/google-auth";
+import { providerIdConfig } from "@/lib/provider-id";
 import { selectRows } from "@/lib/mysql";
 import {
   effectivePasswordLoginMode,
@@ -32,7 +33,8 @@ export type PasswordLoginState = {
 export async function getPasswordLoginState(): Promise<PasswordLoginState> {
   const [raw, thaiId] = await Promise.all([getAppSetting(SETTING_KEY).catch(() => null), getThaiIdStatus().catch(() => ({ enabled: false }))]);
   const googleEnabled = getGoogleAuthStatus().enabled;
-  const altLoginAvailable = thaiId.enabled || googleEnabled;
+  const providerIdEnabled = providerIdConfig().enabled;
+  const altLoginAvailable = thaiId.enabled || googleEnabled || providerIdEnabled;
   const stored = normalizePasswordLoginMode(raw);
   const { mode, override } = effectivePasswordLoginMode(stored, { altLoginAvailable, forceOn: forceOnFromEnv() });
   return { stored, mode, override, thaiIdEnabled: thaiId.enabled, googleEnabled, altLoginAvailable };
@@ -44,7 +46,7 @@ export async function setPasswordLoginMode(mode: PasswordLoginMode) {
 
 export async function userHasExternalLogin(userId: number) {
   const rows = await selectRows<RowDataPacket & { linked: number }>(
-    `SELECT (thaid_cid IS NOT NULL OR thaid_cid_hash IS NOT NULL OR google_sub IS NOT NULL) AS linked FROM users WHERE id = ? LIMIT 1`,
+    `SELECT (thaid_cid IS NOT NULL OR thaid_cid_hash IS NOT NULL OR google_sub IS NOT NULL OR provider_id_hash IS NOT NULL) AS linked FROM users WHERE id = ? LIMIT 1`,
     [userId]
   );
   return Boolean(Number(rows[0]?.linked ?? 0));
@@ -57,7 +59,7 @@ export async function loginMethodCoverage(): Promise<LoginMethodCoverage[]> {
   const rows = await selectRows<RowDataPacket & { role: string; active: number; with_password: number; with_external: number }>(
     `SELECT role, COUNT(*) AS active,
             SUM(password_hash IS NOT NULL) AS with_password,
-            SUM(thaid_cid IS NOT NULL OR thaid_cid_hash IS NOT NULL OR google_sub IS NOT NULL) AS with_external
+            SUM(thaid_cid IS NOT NULL OR thaid_cid_hash IS NOT NULL OR google_sub IS NOT NULL OR provider_id_hash IS NOT NULL) AS with_external
      FROM users WHERE is_active = 1 GROUP BY role ORDER BY FIELD(role, 'admin', 'officer', 'viewer')`
   );
   return rows.map((row) => ({ role: row.role, active: Number(row.active), withPassword: Number(row.with_password), withExternal: Number(row.with_external) }));

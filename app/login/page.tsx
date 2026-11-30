@@ -8,7 +8,8 @@ import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { APP_NAME, APP_SCOPE, APP_TAGLINE } from "@/lib/app-brand";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getPendingRegistrationClaim } from "@/lib/auth";
+import { providerIdConfig } from "@/lib/provider-id";
 import { withBasePath } from "@/lib/base-path";
 import { safeNextPath } from "@/lib/input-guards";
 import { getGoogleAuthStatus } from "@/lib/google-auth";
@@ -37,7 +38,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const isOfficerRegistration = readQueryValue(params.register) === "1";
   const thaiIdStatus = await getThaiIdStatus();
   const googleAuthStatus = getGoogleAuthStatus();
-  const hasAltLogin = thaiIdStatus.enabled || googleAuthStatus.enabled;
+  const providerIdEnabled = providerIdConfig().enabled;
+  const hasAltLogin = thaiIdStatus.enabled || googleAuthStatus.enabled || providerIdEnabled;
+  // ยืนยัน Provider ID แล้วแต่ยังไม่ผูกบัญชี: ให้เลือกเข้าสู่ระบบด้วยวิธีเดิมเพื่อผูก หรือสมัครใหม่
+  const claim = await getPendingRegistrationClaim();
+  const providerIdClaim = claim?.provider === "providerid" ? claim : null;
   // all = ฟอร์มปกติ · admin-only = ฟอร์มยังอยู่ (ผู้ดูแลระบบ) พร้อมคำอธิบาย · off = ไม่มีฟอร์มรหัสผ่าน
   const passwordMode = (await getPasswordLoginState()).mode;
   const facilities = isOfficerRegistration ? await listAllFacilitiesForSelect() : [];
@@ -315,9 +320,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </>
             ) : (
               <>
+                {providerIdClaim ? (
+                  <div className="space-y-2 rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
+                    <p className="font-semibold">ยืนยัน Provider ID ของ {providerIdClaim.displayName} แล้ว แต่ยังไม่ได้ผูกกับบัญชี ATACS</p>
+                    <p>มีบัญชีอยู่แล้ว: เข้าสู่ระบบด้วยวิธีเดิมด้านล่าง 1 ครั้ง ระบบจะผูก Provider ID ให้ (ชื่อ-นามสกุลต้องตรงกับบัญชี)</p>
+                    <Link href="/register" className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline">
+                      <AppIcon name="user" className="h-4 w-4" /> ยังไม่มีบัญชี — ลงทะเบียนด้วย Provider ID
+                    </Link>
+                  </div>
+                ) : null}
                 {passwordMode === "admin-only" && (
                   <p className="rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
-                    เจ้าหน้าที่กรุณาเข้าสู่ระบบด้วย ThaiD{googleAuthStatus.enabled ? " หรือ Google" : ""} — Username/Password ใช้ได้เฉพาะผู้ดูแลระบบ
+                    เจ้าหน้าที่กรุณาเข้าสู่ระบบด้วย ThaiD{googleAuthStatus.enabled ? " หรือ Google" : ""}{providerIdEnabled ? " หรือ Provider ID" : ""} — Username/Password ใช้ได้เฉพาะผู้ดูแลระบบ
                   </p>
                 )}
                 {passwordMode !== "off" && (
@@ -389,6 +403,15 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                       <span className="text-xs" style={{ color: "var(--muted)" }}>หรือ</span>
                       <div className="flex-1 h-px" style={{ background: "var(--line)" }} />
                     </div>
+
+                    {providerIdEnabled ? (
+                      <a
+                        href={withBasePath(`/api/auth/provider-id/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
+                        className="flex items-center justify-center gap-2 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white py-3 text-sm font-bold text-[var(--accent-strong)] transition-colors duration-200 hover:bg-[var(--primary-soft)]"
+                      >
+                        <AppIcon name="shield" className="h-5 w-5 text-[#16a34a]" /> เข้าสู่ระบบด้วย Provider ID
+                      </a>
+                    ) : null}
 
                     {/* ThaiD button */}
                     {thaiIdStatus.enabled ? (

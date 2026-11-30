@@ -18,7 +18,9 @@ import { withBasePath } from "@/lib/base-path";
 import { getMenuVisibility } from "@/lib/app-settings";
 import { getCurrentUser } from "@/lib/auth";
 import { canBypassMaintenance, isMaintenanceEnabled } from "@/lib/maintenance";
-import { getFacilityAgentContext } from "@/lib/facility-work-groups";
+import { StaffTourRunner } from "@/app/_components/staff-tour";
+import { staffTour } from "@/lib/help/staff-tour";
+import { getGuideFacility } from "@/lib/provincial-staff-guide";
 import { selectRows } from "@/lib/mysql";
 import { listGrantedPermissions } from "@/lib/role-permissions";
 import type { RowDataPacket } from "mysql2/promise";
@@ -28,16 +30,17 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   if (!user) redirect("/login");
   // ปิดปรับปรุงระบบ: ผู้ใช้ทั่วไปออกไปหน้าแจ้งสถานะ ผู้ดูแลระบบยังทำงานต่อได้
   if (!canBypassMaintenance(user) && (await isMaintenanceEnabled())) redirect("/maintenance");
-  const [initialGrantedPermissions, menuVisibility, announcement] = await Promise.all([
+  const [initialGrantedPermissions, menuVisibility, announcement, facility] = await Promise.all([
     listGrantedPermissions(user.role),
     getMenuVisibility(),
     getAnnouncement(),
+    user.role === "viewer" ? null : getGuideFacility(user.facilityId),
   ]);
+  const navUser = { ...user, facilityTypecode: facility?.typecode };
   let grantedPermissions = initialGrantedPermissions;
   let pendingRegistrationCount = 0;
 
   if (user.role === "officer" && grantedPermissions.includes("work-groups.manage")) {
-    const facility = user.facilityId ? await getFacilityAgentContext(Number(user.facilityId)) : null;
     if (!facility?.requiresWorkGroup) {
       grantedPermissions = grantedPermissions.filter((permission) => permission !== "work-groups.manage");
     }
@@ -53,6 +56,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       pendingRegistrationCount = 0;
     }
   }
+
+  const tour = staffTour({ user: navUser, grantedPermissions, menuVisibility });
 
   return (
     <div className="app-shell flex min-h-screen bg-[var(--background)]">
@@ -70,7 +75,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         />
       )}
       <Sidebar
-        user={user}
+        user={navUser}
         grantedPermissions={grantedPermissions}
         pendingRegistrationCount={pendingRegistrationCount}
         menuVisibility={menuVisibility}
@@ -88,7 +93,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         </main>
         <AppFooter />
       </div>
-      <MobileBottomNav user={user} grantedPermissions={grantedPermissions} menuVisibility={menuVisibility} />
+      <MobileBottomNav user={navUser} grantedPermissions={grantedPermissions} menuVisibility={menuVisibility} />
+      {tour && <StaffTourRunner key={`${user.id}:${tour.audience}`} userId={user.id} tour={tour} />}
       <Toaster />
     </div>
   );

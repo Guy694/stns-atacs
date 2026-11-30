@@ -11,6 +11,7 @@ export type AppMenuItem = {
   group: AppMenuGroupKey;
   adminOnly?: boolean;
   officerOnly?: boolean;
+  staffGuideAudience?: "provincial" | "district";
   hideForViewer?: boolean;
   permissionKey?: string;
   exact?: boolean;
@@ -189,6 +190,24 @@ export const APP_MENU_ITEMS: AppMenuItem[] = [
     icon: "check",
     group: "reports",
     permissionKey: "assets.view",
+  },
+  {
+    key: "provincial-staff-guide",
+    href: "/manuals/provincial-staff",
+    label: "แนะนำการใช้งานสำหรับเจ้าหน้าที่ สสจ.",
+    description: "ขั้นตอนสั้น ๆ แยกตามงาน พร้อมปุ่มเปิดหน้าที่เกี่ยวข้อง",
+    icon: "clipboard-check",
+    group: "manuals",
+    staffGuideAudience: "provincial",
+  },
+  {
+    key: "district-staff-guide",
+    href: "/manuals/district-staff",
+    label: "แนะนำการใช้งานสำหรับเจ้าหน้าที่ สสอ.",
+    description: "ขั้นตอนติดตามทะเบียนและการตรวจนับของหน่วยงานในความดูแล",
+    icon: "clipboard-check",
+    group: "manuals",
+    staffGuideAudience: "district",
   },
   {
     key: "manuals",

@@ -9,6 +9,7 @@ export type NavUser = {
   fullName: string;
   role: "admin" | "officer" | "viewer";
   facilityId?: number | null;
+  facilityTypecode?: string | null;
   managedAssetFacilityIds?: number[];
 };
 
@@ -45,9 +46,21 @@ function officerAssetsItem(user: NavUser): NavItem {
   };
 }
 
+export function matchesStaffGuideAudience(user: Pick<NavUser, "role" | "facilityId" | "facilityTypecode">, audience: "provincial" | "district") {
+  const typecode = user.facilityTypecode?.trim() ?? "";
+  return (user.role === "officer" || user.role === "admin") &&
+    Number.isSafeInteger(user.facilityId) && (user.facilityId ?? 0) > 0 &&
+    (audience === "provincial" ? /^สสจ\.?$/.test(typecode) : /^สสอ\.?$/.test(typecode));
+}
+
+export function isProvincialStaff(user: Pick<NavUser, "role" | "facilityId" | "facilityTypecode">) {
+  return matchesStaffGuideAudience(user, "provincial");
+}
+
 export function buildNavItems({ user, grantedPermissions, menuVisibility }: NavContext): NavItem[] {
   return APP_MENU_ITEMS.flatMap((item): NavItem[] => {
     if (!menuVisibility[item.key]) return [];
+    if (item.staffGuideAudience && !matchesStaffGuideAudience(user, item.staffGuideAudience)) return [];
     // Officers see their facility register in place of the province-wide list; it follows the same "assets" toggle.
     if (user.role === "officer" && item.key === "assets") return [officerAssetsItem(user)];
     if (item.adminOnly && user.role !== "admin") return [];

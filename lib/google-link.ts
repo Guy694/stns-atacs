@@ -5,7 +5,7 @@
 // short-lived signed claim and asks the user to sign in once with the account's own method
 // (username/password or ThaiD); only then is the Google identity linked.
 
-type PendingClaim = { provider: "thaid" | "google"; googleSub?: string; email?: string } | null | undefined;
+type PendingClaim = { provider: "thaid" | "google" | "providerid"; googleSub?: string; email?: string | null } | null | undefined;
 type LoggedInUser = { email: string | null; google_sub: string | null };
 
 /** The Google `sub` to link for a user who has just signed in, or null when nothing should be linked. */

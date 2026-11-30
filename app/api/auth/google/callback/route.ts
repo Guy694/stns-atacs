@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  clearPendingRegistrationClaim,
   createSession,
   findUserByEmail,
   findUserByGoogleSub,
   getUserDisplayName,
+  linkPendingGoogleIdentity,
   normalizeDisplayName,
   setPendingGoogleRegistrationClaim,
 } from "@/lib/auth";
 import { getGoogleAuthConfig } from "@/lib/google-auth";
 import { notifyTelegramSafe } from "@/lib/telegram";
+import { reportProviderIdLink } from "@/lib/provider-id-link-events";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
 import { safeNextPath } from "@/lib/input-guards";
 import { withBasePath } from "@/lib/base-path";
@@ -156,7 +157,7 @@ export async function GET(req: NextRequest) {
         });
         return redirectWithDeletedState(getPublicRequestUrl(req, withBasePath("/pending-approval")));
       }
-      await clearPendingRegistrationClaim();
+      const providerIdLink = (await linkPendingGoogleIdentity(user)).providerId;
       await createSession(user.id, "google");
       await notifyTelegramSafe({
         category: "security",
@@ -164,7 +165,8 @@ export async function GET(req: NextRequest) {
         throttle: false,
         details: { ผู้ใช้: getUserDisplayName(user), อีเมล: email, วิธี: "Google", ...requestDetails(req) },
       });
-      return redirectWithDeletedState(getPublicRequestUrl(req, withBasePath(nextPath)));
+      const linkPage = await reportProviderIdLink(providerIdLink, { user: getUserDisplayName(user), ip: readRequestIp(req.headers), path: req.nextUrl.pathname, method: "Google" });
+      return redirectWithDeletedState(getPublicRequestUrl(req, withBasePath(linkPage ?? nextPath)));
     }
 
     await setPendingGoogleRegistrationClaim(googleSub, email, displayName);

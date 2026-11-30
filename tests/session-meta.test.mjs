@@ -7,7 +7,8 @@ const { loginMethodLabel, sessionStatus, sessionDeviceLabel, LOGIN_METHODS } = l
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("login methods have Thai labels; unknown ones are shown as-is", () => {
-  assert.deepEqual(plain(LOGIN_METHODS), ["password", "thaid", "google"]);
+  assert.deepEqual(plain(LOGIN_METHODS), ["password", "thaid", "google", "providerid"]);
+  assert.equal(loginMethodLabel("providerid"), "Provider ID");
   assert.equal(loginMethodLabel("password"), "Username/Password");
   assert.equal(loginMethodLabel("thaid"), "ThaiD");
   assert.equal(loginMethodLabel("google"), "Google");

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { AppIcon } from "@/app/_components/ui/icon";
 import { getCurrentUser } from "@/lib/auth";
 import { formatThaiDateTime } from "@/lib/date-format";
 import { selectRows } from "@/lib/mysql";
@@ -12,6 +13,7 @@ import { MySessions } from "./_components/my-sessions";
 import { listActiveSessions } from "@/lib/session-admin";
 
 type UserDetailRow = RowDataPacket & {
+  has_provider_id?: number;
   full_name: string;
   officer_position: string | null;
   email: string | null;
@@ -43,9 +45,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   } catch {
     /* fallback to session data */
   }
+  if (detail) {
+    // แยก query: ฐานข้อมูลที่ยังไม่รัน add_provider_id_auth.sql ยังแสดงโปรไฟล์ได้ตามเดิม
+    detail.has_provider_id = await selectRows<RowDataPacket & { linked: number }>("SELECT provider_id_hash IS NOT NULL AS linked FROM users WHERE id = ? LIMIT 1", [user.id])
+      .then((rows) => Number(rows[0]?.linked ?? 0))
+      .catch(() => 0);
+  }
 
   const hasPassword = !!detail?.password_hash;
   const hasThaiD = !!detail?.thaid_cid;
+  const hasProviderId = !!detail?.has_provider_id;
 
   type FacilityOption = { id: number; facility_name: string; district_name: string | null };
   let facilities: FacilityOption[] = [];
@@ -57,10 +66,21 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   const params = await searchParams;
   const sessionNotice = typeof params.notice === "string" ? params.notice.slice(0, 200) : "";
+  const providerIdNotice = ({
+    linked: ["success", "ผูก Provider ID กับบัญชีนี้แล้ว ครั้งต่อไปเข้าสู่ระบบด้วย Provider ID ได้ทันที"],
+    name_mismatch: ["warning", "ยังไม่ได้ผูก Provider ID เพราะชื่อ-นามสกุลจาก Provider ID ไม่ตรงกับบัญชีนี้ กรุณาแก้ชื่อในโปรไฟล์ให้ตรงแล้วลองใหม่ หรือติดต่อผู้ดูแลระบบ"],
+    taken: ["warning", "ยังไม่ได้ผูก Provider ID เพราะ Provider ID นี้ผูกกับบัญชีอื่นอยู่แล้ว กรุณาติดต่อผู้ดูแลระบบ"],
+  } as Record<string, [string, string]>)[typeof params.providerid === "string" ? params.providerid : ""];
   const mySessions = await listActiveSessions({ userId: user.id }).catch(() => ({ sessions: [], tracked: false }));
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
+
+      {providerIdNotice ? (
+        <div role={providerIdNotice[0] === "warning" ? "alert" : "status"} className={`flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm ${providerIdNotice[0] === "warning" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+          <AppIcon name={providerIdNotice[0] === "warning" ? "warning" : "check"} className="mt-0.5 h-4 w-4 shrink-0" /><span>{providerIdNotice[1]}</span>
+        </div>
+      ) : null}
 
       {/* Header */}
       <div className="glass-panel overflow-hidden rounded-2xl">
@@ -75,6 +95,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <div className="mt-1 flex items-center gap-2">
                 <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs">{user.role}</span>
                 {hasThaiD && <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs">ThaiD</span>}
+                {hasProviderId && <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs">Provider ID</span>}
                 {hasPassword && <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs">ชื่อผู้ใช้</span>}
               </div>
             </div>

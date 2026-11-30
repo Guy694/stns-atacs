@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { TopNavigation } from "@/app/_components/top-navigation";
@@ -42,7 +43,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
 
   const claim = await getPendingRegistrationClaim();
   if (!claim) {
-    redirect(`/login?error=${encodeURIComponent("กรุณาเข้าสู่ระบบด้วย ThaiD หรือ Google ก่อนการสมัครสมาชิก")}`);
+    redirect(`/login?error=${encodeURIComponent("กรุณาเข้าสู่ระบบด้วย ThaiD, Google หรือ Provider ID ก่อนการสมัครสมาชิก")}`);
   }
 
   const params = await searchParams;
@@ -50,7 +51,10 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
   const notice = readQueryValue(params.notice);
 
   const facilities = await listAllFacilitiesForSelect();
-  const { firstName, lastName } = splitDisplayName(claim.displayName);
+  const { firstName, lastName } = claim.provider === "providerid" && claim.firstName
+    ? { firstName: claim.firstName, lastName: claim.lastName }
+    : splitDisplayName(claim.displayName);
+  const providerLabel = { thaid: "ThaiD", google: "Google", providerid: "Provider ID" }[claim.provider];
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-6 py-10 sm:px-8">
@@ -61,7 +65,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
           <PhotoBackdrop image="office-desk" opacity="opacity-[0.13]" fade="left" />
           <h1 className="section-title text-3xl font-semibold sm:text-4xl">สมัครสมาชิก ATACS</h1>
           <p className="mt-3 text-sm leading-7 text-[var(--neutral-text)]">
-            ลงทะเบียนครั้งแรก · ยืนยันตัวตนผ่าน {claim.provider === "google" ? "Google" : "ThaiD"} แล้ว กรุณากรอกข้อมูลให้ครบเพื่อลงทะเบียนใช้งาน
+            ลงทะเบียนครั้งแรก · ยืนยันตัวตนผ่าน {providerLabel} แล้ว กรุณากรอกข้อมูลให้ครบเพื่อลงทะเบียนใช้งาน
           </p>
         </div>
         <div className="px-6 pb-6 sm:px-8 sm:pb-8">
@@ -69,6 +73,13 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
         {notice ? (
           <div className="mt-5 flex items-start gap-2 rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
             <AppIcon name="info" className="mt-0.5 h-4 w-4 shrink-0" /><span>{notice}</span>
+          </div>
+        ) : null}
+
+        {claim.provider === "providerid" ? (
+          <div className="mt-5 flex items-start gap-2 rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
+            <AppIcon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>มีบัญชี ATACS อยู่แล้ว? <Link href="/login?providerid=link" className="font-semibold underline">เข้าสู่ระบบด้วยวิธีเดิม 1 ครั้ง</Link> ระบบจะผูก Provider ID ให้ ไม่ต้องสมัครใหม่</span>
           </div>
         ) : null}
 
@@ -94,7 +105,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
                 className="w-full rounded-2xl border border-black/10 bg-stone-100 px-4 py-3 text-[var(--muted)] outline-none"
               />
             </div>
-          ) : (
+          ) : claim.provider === "google" ? (
             <div className="space-y-2">
               <label htmlFor="googleEmail" className="block text-sm font-medium">
                 อีเมล Google
@@ -107,7 +118,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
                 className="w-full rounded-2xl border border-black/10 bg-stone-100 px-4 py-3 text-[var(--muted)] outline-none"
               />
             </div>
-          )}
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -156,16 +167,17 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
             />
           </div>
 
-          {claim.provider === "thaid" ? (
+          {claim.provider !== "google" ? (
             <div className="space-y-2">
               <label htmlFor="email" className="block text-sm font-medium">
-                อีเมล
+                อีเมล{claim.provider === "providerid" ? " (ไม่บังคับ)" : ""}
               </label>
               <input
                 id="email"
                 name="email"
                 type="email"
-                required
+                required={claim.provider === "thaid"}
+                defaultValue={claim.provider === "providerid" ? claim.email ?? "" : undefined}
                 className="w-full rounded-2xl border border-black/10 bg-white/90 px-4 py-3 outline-none transition focus:border-[var(--accent)]"
                 placeholder="name@example.go.th"
               />

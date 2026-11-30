@@ -125,7 +125,7 @@ export default async function FacilitiesPage({ searchParams }: Props) {
       <section className="glass-panel relative isolate overflow-hidden rounded-2xl">
         <PhotoBackdrop image="meeting-room" opacity="opacity-[0.12]" fade="left" />
         <div className="px-5 pb-4 pt-5 sm:px-6">
-          <h1 className="section-title text-2xl font-semibold sm:text-3xl">หน่วยบริการสาธารณสุข</h1>
+          <h1 data-staff-tour="registry" className="section-title text-2xl font-semibold sm:text-3xl">หน่วยบริการสาธารณสุข</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">จังหวัดสตูล · {totalFacilities} หน่วยงาน</p>
         </div>
         <dl className="grid grid-cols-3 divide-x divide-[var(--line)] border-t border-[var(--line)]">

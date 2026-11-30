@@ -82,7 +82,7 @@ export default async function DashboardPage({ searchParams }: Props) {
           <PhotoBackdrop image="it-storage" opacity="opacity-[0.13]" fade="left" />
         </span>
         <header className="min-w-0">
-          <h1 className="section-title text-2xl font-semibold sm:text-3xl">ภาพรวมครุภัณฑ์</h1>
+          <h1 data-staff-tour="overview" className="section-title text-2xl font-semibold sm:text-3xl">ภาพรวมครุภัณฑ์</h1>
           <p className="mt-1 text-sm text-[var(--muted)] sm:text-[var(--neutral-text)]">{scopeLabel}{describe ? ` · ${describe}` : ""} · ข้อมูล ณ {formatThaiDateTime(new Date())}</p>
         </header>
         <nav aria-label="ทางลัดภาพรวม" className="order-3 flex flex-wrap gap-2 sm:order-none">

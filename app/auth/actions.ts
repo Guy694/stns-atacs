@@ -8,7 +8,9 @@ import {
   createSession,
   createOfficerFromPassword,
   createUserFromGoogle,
+  createUserFromProviderId,
   createUserFromThaiD,
+  findUserByProviderIdHash,
   destroySession,
   findUserByThaiCid,
   findUserByUsername,
@@ -22,6 +24,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { notifyTelegramSafe } from "@/lib/telegram";
+import { reportProviderIdLink, type ProviderIdLinkResult } from "@/lib/provider-id-link-events";
 import { getPasswordLoginState } from "@/lib/password-login";
 import { passwordLoginAllowedFor } from "@/lib/password-login-policy";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
@@ -165,6 +168,33 @@ export async function registerFirstTimeAction(formData: FormData) {
       category: "registration",
       title: "มีผู้ลงทะเบียนใหม่ รอการอนุมัติ",
       details: { ชื่อ: fullName, ตำแหน่ง: officerPosition, อีเมล: email, ThaiD: maskThaiCid(thaiCid), หน่วยงาน: facilityId, วิธี: "ThaiD" },
+    });
+    await clearPendingRegistrationClaim();
+    redirect("/pending-approval");
+  }
+
+  if (claim.provider === "providerid") {
+    const emailInput = String(formData.get("email") ?? "").trim().toLowerCase();
+    if (emailInput && (emailInput.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput))) {
+      redirect(`/register?error=${toQuery("รูปแบบอีเมลไม่ถูกต้อง")}`);
+    }
+    if (await findUserByProviderIdHash(claim.subjectHash)) {
+      await clearPendingRegistrationClaim();
+      redirect(`/login?notice=${toQuery("Provider ID นี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบด้วย Provider ID")}`);
+    }
+    try {
+      await createUserFromProviderId({ subjectHash: claim.subjectHash, firstName, lastName, officerPosition, email: emailInput || null, facilityId });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "";
+      if (/duplicate/i.test(errorMessage)) {
+        redirect(`/register?error=${toQuery("Provider ID หรืออีเมลนี้ถูกใช้งานแล้ว")}`);
+      }
+      redirect(`/register?error=${toQuery("เกิดข้อผิดพลาดในการสมัครสมาชิก")}`);
+    }
+    await notifyTelegramSafe({
+      category: "registration",
+      title: "มีผู้ลงทะเบียนใหม่ รอการอนุมัติ",
+      details: { ชื่อ: fullName, ตำแหน่ง: officerPosition, อีเมล: emailInput || undefined, หน่วยงาน: facilityId, วิธี: "Provider ID" },
     });
     await clearPendingRegistrationClaim();
     redirect("/pending-approval");
@@ -357,8 +387,9 @@ export async function loginWithPasswordAction(formData: FormData) {
     redirect("/maintenance");
   }
 
+  let providerIdLink: string | null = null;
   try {
-    await linkPendingGoogleIdentity(user);
+    providerIdLink = (await linkPendingGoogleIdentity(user)).providerId;
     await createSession(user.id, "password");
   } catch (error) {
     console.error("Password login session creation failed", error);
@@ -382,5 +413,6 @@ export async function loginWithPasswordAction(formData: FormData) {
     throttle: false,
     details: { ผู้ใช้: getUserDisplayName(user), Username: username, วิธี: "Username/Password", ...(await requestDetails()) },
   });
-  redirect(nextPath);
+  const linkPage = await reportProviderIdLink(providerIdLink as ProviderIdLinkResult, { user: getUserDisplayName(user), ip: clientIp, path: "/login", method: "Username/Password" });
+  redirect(linkPage ?? nextPath);
 }

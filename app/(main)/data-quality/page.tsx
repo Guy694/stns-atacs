@@ -91,7 +91,7 @@ export default async function DataQualityPage({ searchParams }: Props) {
     <div id="top" className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5">
       <header className="relative isolate overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:px-6">
         <PhotoBackdrop image="office-desk" fade="left" />
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><AppIcon name="check" className="h-6 w-6 text-[var(--primary)]" /> ความครบถ้วนของข้อมูลครุภัณฑ์</h1>
+        <h1 data-staff-tour="quality" className="flex items-center gap-2 text-2xl font-bold"><AppIcon name="check" className="h-6 w-6 text-[var(--primary)]" /> ความครบถ้วนของข้อมูลครุภัณฑ์</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">{scopeLabel} · นับเฉพาะครุภัณฑ์ที่ยังอยู่ในทะเบียน เลือกหัวข้อเพื่อดูรายการที่ต้องเติม</p>
       </header>
 

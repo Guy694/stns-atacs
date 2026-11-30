@@ -176,7 +176,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
       <div className="glass-panel relative isolate overflow-hidden rounded-2xl">
         <PhotoBackdrop image="meeting-room" opacity="opacity-[0.12]" fade="left" />
         <div className="px-5 py-6 sm:px-6">
-          <h1 className="section-title text-2xl font-semibold sm:text-3xl">{facilityName}</h1>
+          <h1 data-staff-tour="registry" className="section-title text-2xl font-semibold sm:text-3xl">{facilityName}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-[var(--muted)]">
             <AppIcon name="building" size={15} /> หน่วยบริการ{districtName ? ` · อ.${districtName}` : ""}
           </p>

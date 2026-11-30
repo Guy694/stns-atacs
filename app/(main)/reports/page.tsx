@@ -189,7 +189,7 @@ export default async function ReportsPage({ searchParams }: Props) {
       <div className="relative isolate overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:px-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <PhotoBackdrop image="meeting-room" fade="left" />
         <div>
-          <h1 className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="file-text" className="h-7 w-7 text-[var(--primary)]" /> รายงาน</h1>
+          <h1 data-staff-tour="reports" className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="file-text" className="h-7 w-7 text-[var(--primary)]" /> รายงาน</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">แสดงข้อมูล: {reportScopeLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

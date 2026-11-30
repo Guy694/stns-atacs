@@ -63,7 +63,7 @@ export default async function InspectionCoveragePage({ searchParams }: Props) {
         <PhotoBackdrop image="it-storage" fade="left" />
         <div>
           <Link href="/inspection" className="inline-flex items-center gap-1 text-sm text-[var(--primary-text)] hover:underline"><AppIcon name="arrow-left" className="h-4 w-4" /> ตรวจนับทรัพย์สิน</Link>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold"><AppIcon name="clipboard-check" className="h-6 w-6 text-[var(--primary)]" /> ความครอบคลุมการตรวจนับ ปีงบประมาณ {fiscalYear}</h1>
+          <h1 data-staff-tour="coverage" className="mt-1 flex items-center gap-2 text-2xl font-bold"><AppIcon name="clipboard-check" className="h-6 w-6 text-[var(--primary)]" /> ความครอบคลุมการตรวจนับ ปีงบประมาณ {fiscalYear}</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">{scopeLabel} · ครุภัณฑ์ที่ยังอยู่ในทะเบียน (ไม่รวมที่จำหน่าย/สูญหายแล้ว)</p>
         </div>
         {canCreate && <Link href="/inspection?view=new" className="primary-action"><AppIcon name="plus" className="h-4 w-4" /> เปิดรอบตรวจนับ</Link>}

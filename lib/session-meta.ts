@@ -1,10 +1,10 @@
 import { describeUserAgent } from "./visitor-log";
 
 /** How a session was started (auth_sessions.login_method). */
-export const LOGIN_METHODS = ["password", "thaid", "google"] as const;
+export const LOGIN_METHODS = ["password", "thaid", "google", "providerid"] as const;
 export type LoginMethod = (typeof LOGIN_METHODS)[number];
 
-const LABELS: Record<LoginMethod, string> = { password: "Username/Password", thaid: "ThaiD", google: "Google" };
+const LABELS: Record<LoginMethod, string> = { password: "Username/Password", thaid: "ThaiD", google: "Google", providerid: "Provider ID" };
 
 export function loginMethodLabel(method: string | null | undefined) {
   if (!method) return "ไม่ทราบ (ก่อนเริ่มบันทึก)";
