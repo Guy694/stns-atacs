@@ -83,7 +83,7 @@ export default async function TransferPage({ searchParams }: Props) {
       return (
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
           <div>
-            <h1 className="section-title text-3xl font-semibold">โอนย้ายทรัพย์สิน</h1>
+            <h1 data-staff-tour="transfer" className="section-title text-3xl font-semibold">โอนย้ายทรัพย์สิน</h1>
           </div>
           <div className="glass-panel rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
             บัญชี Viewer ไม่มีสิทธิ์โอนย้ายทรัพย์สิน

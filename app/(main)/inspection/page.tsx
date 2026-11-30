@@ -94,7 +94,7 @@ export default async function InspectionPage({
       <div className="relative isolate flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:px-6">
         <PhotoBackdrop image="it-storage" fade="left" />
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold" style={{ color: "var(--foreground)" }}>
+          <h1 data-staff-tour="inspection" className="flex items-center gap-2 text-2xl font-bold" style={{ color: "var(--foreground)" }}>
             <AppIcon name="clipboard-check" className="h-6 w-6 text-[var(--primary)]" /> ตรวจนับทรัพย์สิน
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>

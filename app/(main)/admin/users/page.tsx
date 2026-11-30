@@ -84,6 +84,7 @@ export default async function AdminUsersPage() {
 
       <PageHero
         icon="users"
+        tourTarget="users"
         title="จัดการผู้ใช้งาน"
         description="อนุมัติผู้ลงทะเบียน กำหนดสิทธิ์ หน่วยงาน และเปิด/ปิดบัญชีผู้ใช้งาน"
         image="meeting-room"

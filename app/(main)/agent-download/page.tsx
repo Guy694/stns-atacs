@@ -28,7 +28,7 @@ export default async function AgentDownloadPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <header className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-5 sm:px-6">
         <PhotoBackdrop image="it-storage" fade="left" opacity="opacity-[0.12]" />
-        <h1 className="section-title text-2xl font-semibold sm:text-3xl">ติดตั้ง ATACS Agent</h1>
+        <h1 data-staff-tour="agent" className="section-title text-2xl font-semibold sm:text-3xl">ติดตั้ง ATACS Agent</h1>
         <p className="mt-1.5 max-w-xl text-sm text-[var(--muted)]">
           เลือกหน่วยงานและระบบปฏิบัติการ คัดลอกคำสั่ง แล้วนำไปวางที่เครื่องคอมพิวเตอร์ของหน่วยงาน เครื่องจะรายงานข้อมูลฮาร์ดแวร์เข้าระบบอัตโนมัติ
         </p>

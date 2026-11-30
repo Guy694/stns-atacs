@@ -77,7 +77,7 @@ export default async function RepairsPage({ searchParams }: Props) {
       <div className="relative isolate overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:px-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <PhotoBackdrop image="it-storage" fade="left" />
         <div>
-          <h1 className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="wrench" className="h-7 w-7 text-[var(--primary)]" /> งานซ่อมบำรุง</h1>
+          <h1 data-staff-tour="repairs" className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="wrench" className="h-7 w-7 text-[var(--primary)]" /> งานซ่อมบำรุง</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">แจ้งซ่อม ติดตามสถานะ ค่าใช้จ่าย และทรัพย์สินที่เสียบ่อย</p>
         </div>
         {canManage && (

@@ -157,6 +157,7 @@ export default async function AdminSettingsPage() {
       <PageHero
         icon="settings"
         image="it-storage"
+        tourTarget="settings"
         title="ตั้งค่าระบบ"
         description="จัดการผู้ใช้งาน หน่วยงาน สิทธิ์ และการตั้งค่าทั่วไปของระบบ ATACS"
       />

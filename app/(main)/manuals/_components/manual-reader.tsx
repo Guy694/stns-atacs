@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { MANUAL_TOPICS, type ManualTopic } from "@/lib/user-manual";
 import { withBasePath } from "@/lib/base-path";
+import { StaffTourLauncher } from "@/app/_components/staff-tour-launcher";
 
 function subscribeToTopic(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -90,7 +91,9 @@ export function ManualReader() {
         <h1 className="text-balance text-2xl font-semibold sm:text-3xl">คู่มือการใช้งาน</h1>
         <p className="mt-3 max-w-[70ch] text-pretty text-sm leading-7 text-[var(--muted)]">
           เลือกหัวข้อที่ต้องการ แล้วทำตามขั้นตอนพร้อมภาพประกอบ ตั้งแต่เริ่มใช้งานจนถึงการดูแลทะเบียนทรัพย์สิน
+          หรือกดเริ่มแนะนำบนหน้าจริง ระบบจะพาไปหน้าที่ใช้งานตามสิทธิ์ของบัญชีทีละขั้น
         </p>
+        <StaffTourLauncher />
       </header>
 
       <div className="grid items-start gap-6 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-8">

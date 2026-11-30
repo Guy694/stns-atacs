@@ -186,7 +186,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
       <section className="glass-panel relative isolate flex flex-col gap-4 overflow-hidden rounded-2xl px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
         <PhotoBackdrop image="it-storage" opacity="opacity-[0.12]" fade="left" />
         <div>
-          <h1 className="section-title text-2xl font-semibold sm:text-3xl">รายการครุภัณฑ์และทรัพย์สิน</h1>
+          <h1 data-staff-tour="assets" className="section-title text-2xl font-semibold sm:text-3xl">รายการครุภัณฑ์และทรัพย์สิน</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
             ทะเบียนทรัพย์สิน · {totalAssets.toLocaleString("th-TH")} รายการ
             {totalAssets > 0 && (

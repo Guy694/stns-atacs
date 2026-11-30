@@ -75,6 +75,7 @@ export default async function AuditLogPage({ searchParams }: AuditPageProps) {
       <PageHero
         icon="audit"
         image="office-desk"
+        tourTarget="audit"
         title="ประวัติการใช้งาน (Audit Log)"
         description="บันทึกการดำเนินการล่าสุด พร้อมค้นหาและกรองเชิงลึก"
       />

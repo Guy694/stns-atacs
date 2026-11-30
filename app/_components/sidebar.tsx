@@ -10,6 +10,7 @@ import { activeHrefFor, buildNavItems, type NavItem, type NavUser } from "@/app/
 import { AppIcon } from "@/app/_components/ui/icon";
 import { APP_MENU_GROUPS } from "@/lib/menu";
 import { withBasePath } from "@/lib/base-path";
+import { STAFF_TOUR_START_PARAM } from "@/lib/help/staff-tour";
 import { APP_NAME, roleLabel } from "@/lib/app-brand";
 
 type SidebarProps = {
@@ -188,9 +189,18 @@ export function Sidebar({ user, grantedPermissions, pendingRegistrationCount, me
           );
         })}
 
+        <div className="my-3 h-px bg-[var(--nav-line)]" />
+        {/* เต็มหน้าแทน Link: Popup เริ่มที่ภาพรวมแม้กดจากหน้าภาพรวมเอง */}
+        <a
+          href={withBasePath(`/dashboard/?${STAFF_TOUR_START_PARAM}=start`)}
+          className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-[var(--nav-muted)] transition hover:bg-[var(--nav-hover)] hover:text-white"
+        >
+          <AppIcon name="info" className="w-4 shrink-0" />
+          แนะนำการใช้งาน
+        </a>
+
         {user.role !== "officer" && (
           <>
-            <div className="my-3 h-px bg-[var(--nav-line)]" />
 
             <Link
               href="/public"

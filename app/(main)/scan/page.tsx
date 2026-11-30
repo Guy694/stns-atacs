@@ -25,7 +25,7 @@ export default async function ScanPage() {
   if (!canViewAssets) {
     return (
       <div className="mx-auto w-full max-w-xl">
-        <h1 className="section-title text-2xl font-semibold">สแกน QR</h1>
+        <h1 data-staff-tour="scan" className="section-title text-2xl font-semibold">สแกน QR</h1>
         <p className="mt-3 flex items-center gap-2 text-sm text-[var(--muted)]"><AppIcon name="shield" size={16} /> บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลครุภัณฑ์</p>
       </div>
     );

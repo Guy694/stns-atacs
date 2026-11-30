@@ -6,6 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { STAFF_TOUR_START_PARAM, resumeStaffTourIndex, tourPathMatches, tourStorageKey, type StaffTour } from "@/lib/help/staff-tour";
 import { AppIcon } from "@/app/_components/ui/icon";
 
+const AUDIENCE_LABEL: Record<StaffTour["audience"], string> = {
+  provincial: "สำหรับเจ้าหน้าที่ สสจ.",
+  district: "สำหรับเจ้าหน้าที่ สสอ.",
+  admin: "สำหรับผู้ดูแลระบบ",
+  officer: "สำหรับเจ้าหน้าที่หน่วยงาน",
+  viewer: "สำหรับผู้ดูข้อมูล",
+};
+
 type Highlight = { left: number; top: number; width: number; height: number };
 
 export function StaffTourRunner({ userId, tour }: { userId: number; tour: StaffTour }) {
@@ -115,7 +123,7 @@ export function StaffTourRunner({ userId, tour }: { userId: number; tour: StaffT
           {arrived && highlight && <span aria-hidden="true" data-staff-tour-highlight="true" className="pointer-events-none fixed rounded-lg border-2 border-[var(--primary)] bg-white/10 ring-2 ring-white" style={highlight} />}
           <div className="max-h-[50dvh] overflow-y-auto p-4 sm:p-6">
             <div className="flex items-center justify-between gap-3 text-xs font-semibold text-[var(--primary-text)]">
-              <span>แนะนำการใช้งานสำหรับเจ้าหน้าที่ {tour.audience === "provincial" ? "สสจ." : "สสอ."}</span>
+              <span>แนะนำการใช้งาน{AUDIENCE_LABEL[tour.audience]}</span>
               <span className="shrink-0 tabular-nums">{index + 1} / {tour.steps.length}</span>
             </div>
             <h2 ref={heading} tabIndex={-1} id="staff-tour-title" className="mt-2 text-lg font-semibold focus:outline-none">{step.title}</h2>

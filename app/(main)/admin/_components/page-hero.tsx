@@ -15,6 +15,7 @@ export function PageHero({
   image = "it-storage",
   actions,
   children,
+  tourTarget,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -24,12 +25,14 @@ export function PageHero({
   actions?: ReactNode;
   /** ข้อมูลสรุปเพิ่มเติมใต้คำอธิบาย */
   children?: ReactNode;
+  /** จุดที่ Popup แนะนำการใช้งานไฮไลต์ (lib/help/staff-tour.ts) */
+  tourTarget?: string;
 }) {
   return (
     <header className="relative isolate flex flex-col gap-4 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <PhotoBackdrop image={image} fade="left" />
       <div className="min-w-0">
-        <h1 className="section-title flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
+        <h1 data-staff-tour={tourTarget} className="section-title flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
           {icon && (
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)]">
               <AppIcon name={icon} size={20} />

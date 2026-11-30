@@ -83,7 +83,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       ) : null}
 
       {/* Header */}
-      <div className="glass-panel overflow-hidden rounded-2xl">
+      <div data-staff-tour="profile" className="glass-panel overflow-hidden rounded-2xl">
         <div className="bg-[linear-gradient(135deg,#0a4f47,#0d6f63)] px-6 py-7 text-white sm:px-8">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-2xl font-semibold">

@@ -125,6 +125,7 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
       <PageHero
         icon="shield"
         image="it-storage"
+        tourTarget="security"
         title="ความปลอดภัยระบบ"
         description="สถานะเซิร์ฟเวอร์ การเข้าสู่ระบบ และเหตุการณ์ผิดปกติ จากบันทึกความปลอดภัยของระบบ (เก็บ IP ทุกเหตุการณ์)"
         actions={
