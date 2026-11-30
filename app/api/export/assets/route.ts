@@ -1,5 +1,5 @@
 import { toCsv } from "@/lib/csv";
-import { IMPORT_COLUMNS, IMPORT_HEADERS, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
+import { IMPORT_COLUMNS, IMPORT_HEADERS, IMPORT_REQUIRED_RULES, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
 import { writeWorkbook, type Cell } from "@/lib/xlsx-writer";
 import { DETAIL_COLUMNS } from "@/lib/asset-details";
 import { assetClassSampleRow } from "@/lib/help/asset-add-guide";
@@ -81,8 +81,20 @@ function templateWorkbookResponse() {
     ]),
   ];
 
+  const requiredRows: Cell[][] = [
+    [{ v: "ข้อมูลที่ต้องกรอก (แถวที่ขาดตามเงื่อนไขนี้จะถูกข้าม คอลัมน์อื่นไม่บังคับ)", s: { bold: true, size: 13 } }],
+    [null],
+    [{ v: "เมื่อ", s: header }, { v: "ต้องกรอกคอลัมน์", s: header }, { v: "ค่าที่ใช้", s: header }],
+    ...IMPORT_REQUIRED_RULES.map((rule) => [
+      { v: rule.when, s: wrap },
+      { v: rule.columns.join(" หรือ "), s: wrap },
+      { v: rule.detail, s: wrap },
+    ]),
+  ];
+
   const buffer = writeWorkbook([
     { name: "ข้อมูล", rows: dataSheet, freezeRows: 1, cols: IMPORT_HEADERS.map(() => 22) },
+    { name: "ข้อมูลที่ต้องกรอก", rows: requiredRows, freezeRows: 3, cols: [36, 36, 70], merges: ["A1:C1"] },
     {
       name: "คำอธิบายคอลัมน์",
       rows: docRows,
@@ -194,6 +206,7 @@ export async function GET(req: NextRequest) {
     asset.warrantyEndDate,
     asset.unitName,
     asset.workGroupName ?? "",
+    asset.budgetInterfaceType ?? "",
   ]);
 
   const today = todayBangkok();

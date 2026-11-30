@@ -263,5 +263,14 @@
         "last_ip"
       ]
     }
+  },
+  {
+    "file": "add_budget_interface_type.sql (ประเภทการนำเข้าข้อมูลเงิน Interface/Non-Interface)",
+    "tables": [],
+    "columns": {
+      "information_assets": [
+        "budget_interface_type"
+      ]
+    }
   }
 ]

@@ -18,7 +18,7 @@ test("acquisition options accept codes, Thai labels and aliases; unknown values 
 });
 
 test("asset input parses acquisition fields and validates the warranty date", () => {
-  const parsed = input.parseAssetFields({ assetName: "เก้าอี้", assetClass: "Office", fundingSource: "เงินงบประมาณ", acquisitionMethod: "Specific", vendorName: " ร้านตัวอย่าง ", unitName: "ตัว", warrantyEndDate: "2028-01-31" });
+  const parsed = input.parseAssetFields({ assetName: "เก้าอี้", assetClass: "Office", fundingSource: "เงินงบประมาณ", budgetInterfaceType: "Interface", acquisitionMethod: "Specific", vendorName: " ร้านตัวอย่าง ", unitName: "ตัว", warrantyEndDate: "2028-01-31" });
   assert.deepEqual(plain({ f: parsed.fundingSource, m: parsed.acquisitionMethod, v: parsed.vendorName, u: parsed.unitName, w: parsed.warrantyEndDate }), { f: "Budget", m: "Specific", v: "ร้านตัวอย่าง", u: "ตัว", w: "2028-01-31" });
   assert.throws(() => input.parseAssetFields({ assetName: "เก้าอี้", assetClass: "Office", warrantyEndDate: "2028-02-30" }), /warrantyEndDate/);
   assert.throws(() => input.parseAssetFields({ assetName: "เก้าอี้", assetClass: "Office", unitName: "x".repeat(31) }), /หน่วยนับ/);

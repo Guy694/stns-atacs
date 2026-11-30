@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
 import { ScrollToHash } from "@/app/_components/scroll-to-hash";
+import { ImportRequiredRules } from "@/app/(main)/assets/_components/import-required-rules";
 import { getCurrentUser } from "@/lib/auth";
 import { withBasePath } from "@/lib/base-path";
 import { listAssetSubtypes } from "@/lib/asset-extensions";
@@ -180,6 +181,7 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
             <a href={withBasePath("/api/export/assets/?template=csv")} className="secondary-action gap-1.5 text-sm"><AppIcon name="download" size={14} /> CSV ตัวอย่าง (คอมพิวเตอร์)</a>
           </div>
         </div>
+        <ImportRequiredRules />
         <StepList steps={CSV_STEPS} />
         <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
           <p className="font-semibold">การใช้คอลัมน์ id</p>

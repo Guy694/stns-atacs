@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ImportRequiredRules } from "./import-required-rules";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -131,6 +132,8 @@ export default function ImportExcelModal({
               <form onSubmit={handleSubmit} className="space-y-4">
                 {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
+                <ImportRequiredRules compact />
+
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
                   <p className="font-bold">การใช้คอลัมน์ <code className="rounded bg-white px-1 py-0.5">id</code></p>
                   <p className="mt-1 leading-6"><strong>เว้นว่าง</strong> สำหรับเพิ่มครุภัณฑ์ใหม่ ระบบจะสร้าง id ให้เองหลังบันทึกข้อมูล ส่วนการ <strong>แก้ไขรายการเดิม</strong> ต้องใส่ id ที่ได้จากการ Export CSV ของระบบ และ id นั้นต้องอยู่ในหน่วยบริการที่เลือกเท่านั้น</p>
@@ -203,10 +206,10 @@ export default function ImportExcelModal({
                     className="w-full text-sm"
                   />
                   <p className="text-xs leading-5" style={{ color: "var(--muted)" }}>
-                    ช่องที่ขาดไม่ได้มีเพียง <code className="rounded bg-stone-100 px-1 py-0.5">asset_name</code> ·
+                    ข้อมูลที่ต้องกรอกดูตาราง ข้อมูลที่ต้องกรอก ด้านบน ·
                     เว้น <code className="rounded bg-stone-100 px-1 py-0.5">id</code> ว่าง = เพิ่มรายการใหม่, ใส่ id = แก้ไขรายการเดิม ·
                     วันที่ใช้ ค.ศ. รูปแบบ YYYY-MM-DD · ราคาไม่ต้องใส่คอมมา ·
-                    คำอธิบายครบทุกคอลัมน์อยู่ในชีต “คำอธิบายคอลัมน์” ของไฟล์ Excel ต้นแบบ และในคู่มือด้านล่าง
+                    คำอธิบายครบทุกคอลัมน์อยู่ในชีต “คำอธิบายคอลัมน์” และ “ข้อมูลที่ต้องกรอก” ของไฟล์ Excel ต้นแบบ และในคู่มือด้านล่าง
                   </p>
                 </div>
 

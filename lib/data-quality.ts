@@ -12,7 +12,7 @@ export type QualityCheck = {
   hint: string;
   missing: string;
   applies?: string;
-  requires?: "codes" | "acquisition";
+  requires?: "codes" | "acquisition" | "budgetType";
 };
 
 const blank = (column: string) => `NULLIF(TRIM(${column}), '') IS NULL`;
@@ -27,6 +27,7 @@ export const QUALITY_CHECKS: QualityCheck[] = [
     // Same dated threshold as lib/asset-valuation.ts capitalizationThresholdFor (FY2563 starts 2019-10-01).
     applies: "a.purchase_price >= CASE WHEN COALESCE(a.purchase_date, a.installed_at) < '2019-10-01' THEN 5000 ELSE 10000 END", requires: "codes" },
   { key: "funding", label: "แหล่งเงิน", hint: "เงินงบประมาณ เงินบำรุง เงินบริจาค ฯลฯ", missing: blank("a.funding_source"), requires: "acquisition" },
+  { key: "budgetType", label: "ประเภทการนำเข้าข้อมูลเงิน", hint: "เฉพาะเงินงบประมาณ: Interface หรือ Non-Interface", applies: "a.funding_source = 'Budget'", missing: blank("a.budget_interface_type"), requires: "budgetType" },
   { key: "method", label: "วิธีการได้มา", hint: "e-bidding, เฉพาะเจาะจง, รับบริจาค ฯลฯ", missing: blank("a.acquisition_method"), requires: "acquisition" },
 ];
 

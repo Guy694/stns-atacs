@@ -24,7 +24,8 @@ function scope(facilityIds: FacilityScope) {
 // Newest schema first; each step drops the checks whose columns an older database does not have yet.
 const LEVELS: Array<(check: QualityCheck) => boolean> = [
   () => true,
-  (check) => check.requires !== "acquisition",
+  (check) => check.requires !== "budgetType",
+  (check) => check.requires !== "acquisition" && check.requires !== "budgetType",
   (check) => !check.requires,
 ];
 

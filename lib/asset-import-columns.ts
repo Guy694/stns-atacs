@@ -1,4 +1,4 @@
-import { ACQUISITION_METHODS, FUNDING_SOURCES } from "@/lib/acquisition-options";
+import { ACQUISITION_METHODS, BUDGET_INTERFACE_TYPE_TITLE, BUDGET_INTERFACE_TYPES, FUNDING_SOURCES } from "@/lib/acquisition-options";
 import { ASSET_CREATE_CLASS_OPTIONS } from "@/lib/asset-classes";
 import { ASSET_DETAIL_FIELDS, DETAIL_COLUMNS } from "@/lib/asset-details";
 
@@ -109,6 +109,15 @@ const CORE_COLUMNS: ImportColumn[] = [
   { column: "acquisition_method", label: "วิธีการได้มา", requirement: "optional", format: "รหัส หรือชื่อภาษาไทย", allowed: methodList, example: "Specific", note: "ใช้ในทะเบียนคุมทรัพย์สิน (ช่องวิธีการได้มา)" },
   { column: "vendor_name", label: "ผู้ขาย / ผู้รับจ้าง / ผู้บริจาค", requirement: "optional", format: "ข้อความ ไม่เกิน 255 ตัวอักษร", example: "บริษัท ตัวอย่าง จำกัด" },
   { column: "warranty_end_date", label: "วันสิ้นสุดการรับประกัน", requirement: "optional", format: "YYYY-MM-DD", example: "2029-06-15" },
+  {
+    column: "budget_interface_type",
+    label: BUDGET_INTERFACE_TYPE_TITLE,
+    requirement: "conditional",
+    format: "รหัส",
+    allowed: BUDGET_INTERFACE_TYPES.map((item) => item.value === item.label ? item.value : `${item.value} (${item.label})`).join(", "),
+    example: "Interface",
+    note: "จำเป็นเมื่อ funding_source = Budget (เงินงบประมาณ) · แหล่งเงินอื่นให้เว้นว่าง ระบบไม่เก็บค่านี้",
+  },
   { column: "unit_name", label: "หน่วยนับ", requirement: "optional", format: "ข้อความ ไม่เกิน 30 ตัวอักษร", example: "เครื่อง", note: "เช่น เครื่อง ชุด ตัว คัน" },
 ];
 
@@ -151,6 +160,8 @@ const COLUMN_ORDER = [
   "vendor_name", "warranty_end_date", "unit_name",
   // เพิ่มใหม่ (ก.ย. 2569): กรอกชื่อกลุ่มงานแทนรหัสได้
   "work_group_name",
+  // เพิ่มใหม่ (พ.ย. 2569): ประเภทการนำเข้าข้อมูลเงิน เฉพาะเงินงบประมาณ
+  "budget_interface_type",
 ];
 
 const ALL_COLUMNS = [...CORE_COLUMNS, ...DETAIL_IMPORT_COLUMNS];
@@ -166,3 +177,17 @@ export const IMPORT_HEADERS = IMPORT_COLUMNS.map((item) => item.column);
 export function importSampleRow(values: Record<string, string>) {
   return IMPORT_HEADERS.map((header) => values[header] ?? "");
 }
+
+/**
+ * สรุปข้อมูลที่ต้องกรอกในไฟล์นำเข้า — แสดงในหน้าต่างนำเข้า คู่มือ และชีตคำอธิบายของไฟล์ Excel
+ * ทุกคอลัมน์ที่ "จำเป็นบางกรณี" ต้องมีเงื่อนไขอยู่ในรายการนี้ (ตรวจในเทสต์)
+ */
+export const IMPORT_REQUIRED_RULES: ReadonlyArray<{ when: string; columns: readonly string[]; detail: string }> = [
+  { when: "ทุกแถว", columns: ["asset_name"], detail: "ชื่อครุภัณฑ์ ถ้าว่างระบบข้ามแถวนั้น" },
+  { when: "หน่วยบริการที่มีกลุ่มงาน", columns: ["work_group_id", "work_group_name"], detail: "กรอกอย่างใดอย่างหนึ่ง ดูรหัสได้ในหน้าต่างนำเข้าเมื่อเลือกหน่วยบริการ" },
+  { when: "ไม่ใช่ครุภัณฑ์คอมพิวเตอร์", columns: ["asset_class"], detail: "รหัสประเภทภาษาอังกฤษ เช่น Office Vehicle Medical ถ้าเว้นว่าง ระบบถือเป็น IT" },
+  { when: "ครุภัณฑ์คอมพิวเตอร์ (asset_class = IT)", columns: ["asset_category"], detail: "Hardware หรือ Software ถ้าเว้นว่าง ระบบถือเป็น Hardware" },
+  { when: "คอมพิวเตอร์ Desktop / Notebook", columns: ["windows_license_status"], detail: "Genuine (Windows แท้) หรือ Pirated (Windows เถื่อน)" },
+  { when: "แหล่งเงิน = เงินงบประมาณ (funding_source = Budget)", columns: ["budget_interface_type"], detail: `${BUDGET_INTERFACE_TYPE_TITLE}: Interface หรือ NonInterface` },
+  { when: "แก้ไขรายการเดิม", columns: ["id"], detail: "ใช้ id จากไฟล์ส่งออกล่าสุดของหน่วยบริการเดียวกัน เพิ่มรายการใหม่ให้เว้นว่าง" },
+];

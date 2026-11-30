@@ -21,8 +21,9 @@ test("ลำดับคอลัมน์ยังตรงกับไฟล�
   assert.equal(IMPORT_HEADERS[1], "work_group_id");
   assert.equal(IMPORT_HEADERS[3], "asset_name");
   assert.equal(IMPORT_HEADERS[27], "subtype_id");
-  assert.equal(IMPORT_HEADERS.at(-1), "work_group_name", "คอลัมน์ใหม่ต้องต่อท้ายเสมอ");
-  assert.equal(IMPORT_HEADERS.at(-2), "unit_name");
+  assert.equal(IMPORT_HEADERS.at(-1), "budget_interface_type", "คอลัมน์ใหม่ต้องต่อท้ายเสมอ");
+  assert.equal(IMPORT_HEADERS.at(-2), "work_group_name");
+  assert.equal(IMPORT_HEADERS.at(-3), "unit_name");
 });
 
 test("asset_name เป็นช่องเดียวที่จำเป็นเสมอ", () => {

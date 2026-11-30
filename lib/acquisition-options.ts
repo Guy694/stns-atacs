@@ -17,6 +17,15 @@ export const ACQUISITION_METHODS = [
   { value: "Other", label: "อื่น ๆ" },
 ] as const;
 
+/** ใช้เมื่อแหล่งเงิน = เงินงบประมาณ เท่านั้น (บังคับเลือก) */
+export const BUDGET_INTERFACE_TYPE_TITLE = "ประเภทการนำเข้าข้อมูลเงิน";
+export const BUDGET_INTERFACE_TYPES = [
+  { value: "Interface", label: "Interface" },
+  { value: "NonInterface", label: "Non-Interface" },
+] as const;
+export type BudgetInterfaceType = (typeof BUDGET_INTERFACE_TYPES)[number]["value"];
+export const BUDGET_FUNDING_SOURCE = "Budget";
+
 export type FundingSource = (typeof FUNDING_SOURCES)[number]["value"];
 export type AcquisitionMethod = (typeof ACQUISITION_METHODS)[number]["value"];
 
@@ -54,4 +63,17 @@ export function fundingSourceLabel(value?: string | null) {
 
 export function acquisitionMethodLabel(value?: string | null) {
   return ACQUISITION_METHODS.find((o) => o.value === value)?.label ?? (value || "");
+}
+
+/** "Non-Interface", "non interface", "NonInterface" → NonInterface; "" clears. */
+export function parseBudgetInterfaceType(raw: string): BudgetInterfaceType | "" {
+  const key = raw.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (!key) return "";
+  const match = BUDGET_INTERFACE_TYPES.find((option) => option.value.toLowerCase() === key);
+  if (!match) throw new Error(`${BUDGET_INTERFACE_TYPE_TITLE}ไม่ถูกต้อง ใช้ได้: Interface หรือ NonInterface (Non-Interface)`);
+  return match.value;
+}
+
+export function budgetInterfaceTypeLabel(value?: string | null) {
+  return BUDGET_INTERFACE_TYPES.find((option) => option.value === value)?.label ?? (value || "");
 }

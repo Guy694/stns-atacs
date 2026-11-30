@@ -1,6 +1,6 @@
 "use client";
 
-import { ACQUISITION_METHODS, FUNDING_SOURCES } from "@/lib/acquisition-options";
+import { ACQUISITION_METHODS, BUDGET_FUNDING_SOURCE, BUDGET_INTERFACE_TYPE_TITLE, BUDGET_INTERFACE_TYPES, FUNDING_SOURCES } from "@/lib/acquisition-options";
 import { useActionState, useId, useMemo, useRef, useState } from "react";
 
 import { formatAssetNumber } from "@/lib/asset-number";
@@ -342,6 +342,7 @@ export function AssetFormModal({ facilities, deviceTypes = [], workGroups = [], 
   const [codeNumber, setCodeNumber] = useState(asset?.assetRegistrationNo ?? "");
   const [prefixTouched, setPrefixTouched] = useState(Boolean(asset));
   const [assetClass, setAssetClass] = useState(asset?.assetClass ?? "IT");
+  const [fundingSource, setFundingSource] = useState(asset?.fundingSource ?? "");
   const isIt = isItAsset({ assetClass });
   const classChanged = mode === "edit" && assetClass !== asset?.assetClass;
   const [assetCategory, setAssetCategory] = useState<"Hardware" | "Software">(asset?.assetGroup ?? "Hardware");
@@ -394,6 +395,7 @@ export function AssetFormModal({ facilities, deviceTypes = [], workGroups = [], 
     setSelectedFacilityId(fixedFacilityId ?? asset?.facilityId ?? null);
     setSelectedWorkGroupId(asset?.workGroupId?.toString() ?? "");
     setAssetClass(asset?.assetClass ?? "IT");
+    setFundingSource(asset?.fundingSource ?? "");
     setAssetCategory(asset?.assetGroup ?? "Hardware");
     setDeviceType(asset?.deviceType?.trim() ?? "");
     setWindowsLicenseStatus(asset?.windowsLicenseStatus ?? "");
@@ -840,11 +842,28 @@ export function AssetFormModal({ facilities, deviceTypes = [], workGroups = [], 
                 </div>
                 <div>
                   <label className="block text-sm font-medium" htmlFor="fundingSource">แหล่งเงิน</label>
-                  <select id="fundingSource" name="fundingSource" defaultValue={asset?.fundingSource ?? ""} className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm outline-none focus:border-[var(--accent)]">
+                  <select id="fundingSource" name="fundingSource" value={fundingSource} onChange={(event) => setFundingSource(event.target.value)} className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm outline-none focus:border-[var(--accent)]">
                     <option value="">— ไม่ระบุ —</option>
                     {FUNDING_SOURCES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </div>
+                {fundingSource === BUDGET_FUNDING_SOURCE && (
+                  <div>
+                    <label className="block text-sm font-medium" htmlFor={`${fieldId}-budgetInterfaceType`}>{BUDGET_INTERFACE_TYPE_TITLE} <span className="text-rose-500">*</span></label>
+                    <select
+                      id={`${fieldId}-budgetInterfaceType`}
+                      name="budgetInterfaceType"
+                      required
+                      defaultValue={asset?.budgetInterfaceType ?? ""}
+                      aria-describedby={`${fieldId}-budgetInterfaceType-hint`}
+                      className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="" disabled>— เลือก —</option>
+                      {BUDGET_INTERFACE_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    <p id={`${fieldId}-budgetInterfaceType-hint`} className="mt-1 text-xs text-[var(--muted)]">จำเป็นเมื่อแหล่งเงินเป็นเงินงบประมาณ</p>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium" htmlFor="acquisitionMethod">วิธีการได้มา</label>
                   <select id="acquisitionMethod" name="acquisitionMethod" defaultValue={asset?.acquisitionMethod ?? ""} className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 text-sm outline-none focus:border-[var(--accent)]">
