@@ -12,6 +12,7 @@ export const REPORT_VIEW_GROUPS = [
   {
     label: "การเงิน",
     views: [
+      { key: "monthly", label: "รายงานประจำเดือน" },
       { key: "valuation", label: "มูลค่าและค่าเสื่อมราคา" },
       { key: "depreciation", label: "สรุปค่าเสื่อมรายปีงบ" },
       { key: "replacement", label: "แผนทดแทน" },

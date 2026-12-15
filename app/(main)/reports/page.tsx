@@ -14,6 +14,8 @@ import { pageHref, paginate, readPage } from "@/lib/table-sort";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
 import { getCurrentUser } from "@/lib/auth";
 import { withBasePath } from "@/lib/base-path";
+import { listMonthlyReportFacilities, loadMonthlyReport } from "@/lib/monthly-asset-report-db";
+import { MonthlyReportView } from "./_components/monthly-report-view";
 import { formatThaiDate } from "@/lib/date-format";
 import { getFacilityById, listAssets } from "@/lib/assets";
 import { hasPermission } from "@/lib/role-permissions";
@@ -106,6 +108,12 @@ export default async function ReportsPage({ searchParams }: Props) {
       )
     : null;
   const valuationQuery = `fy=${fiscalYear}${valuationClass ? `&assetClass=${valuationClass}` : ""}${valuationFacility ? `&facility=${valuationFacility}` : ""}`;
+  const [monthlyLoaded, monthlyFacilities] = view === "monthly"
+    ? await Promise.all([
+        loadMonthlyReport(user, { month: readParam(params, "month"), moneyType: readParam(params, "moneyType"), facility: readParam(params, "facility") }),
+        listMonthlyReportFacilities(user),
+      ])
+    : [null, []];
   const [repairList, repairSummary, transferList, disposalList] = await Promise.all([
     view === "repairs" ? listRepairs({ facilityIds: scopeIds, dateFrom: fyRange.start, dateTo: fyRange.end, limit: 1000 }) : Promise.resolve(null),
     view === "repairs" ? summarizeRepairs({ facilityIds: scopeIds, dateFrom: fyRange.start, dateTo: fyRange.end }) : Promise.resolve(null),
@@ -657,6 +665,22 @@ export default async function ReportsPage({ searchParams }: Props) {
             </table>
           </div>
         </div>
+      )}
+
+      {/* ── View: monthly asset report (Excel / PDF) ─────────────────── */}
+      {view === "monthly" && monthlyLoaded && !monthlyLoaded.ok && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{monthlyLoaded.error}</p>
+      )}
+      {view === "monthly" && monthlyLoaded?.ok && (
+        <MonthlyReportView
+          report={monthlyLoaded.report}
+          scopeLabel={monthlyLoaded.scopeLabel}
+          monthValue={monthlyLoaded.monthValue}
+          maxMonth={todayIso.slice(0, 7)}
+          query={monthlyLoaded.query}
+          facilityId={monthlyLoaded.facilityId}
+          facilities={monthlyFacilities}
+        />
       )}
 
       {/* ── View: valuation ───────────────────────────────────────────── */}
