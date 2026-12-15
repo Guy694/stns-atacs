@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+> ตั้งเครื่องพัฒนาใหม่ / พัฒนาต่อ: ดู [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · ตัวอย่างค่า env: [.env.example](.env.example) · โครงสร้างฐานข้อมูล: [database/schema.sql](database/schema.sql)
+
 ## Getting Started
 
 First, run the development server:
