@@ -147,7 +147,7 @@ async function validateAssetBusinessRules(input: AssetFormInput, assetId?: numbe
   const today = parseDateOnly(todayBangkok());
   const purchaseDate = parseDateOnly(input.purchaseDate);
   if (purchaseDate && today && purchaseDate.getTime() > today.getTime()) {
-    throw new Error("วันที่ซื้อห้ามเกินวันที่ปัจจุบัน");
+    throw new Error("วันที่ได้มาห้ามเกินวันที่ปัจจุบัน");
   }
 
   const maintenanceStart = parseDateOnly(input.maintenanceStartDate);

@@ -31,7 +31,7 @@ test("IT license and Agent eligibility depend on class, category and device type
     assert.equal(policy.requiresWindowsLicense({ ...pc, ...patch }), false);
     assert.equal(policy.supportsAgentAsset({ ...pc, ...patch }), false);
   }
-  assert.throws(() => parseAssetFields({ assetName: "PC", deviceType: "Desktop" }), /windows_license_status/);
+  assert.throws(() => parseAssetFields({ assetName: "PC", deviceType: "Desktop" }), /สถานะลิขสิทธิ์ Windows/);
 });
 
 test("every non-IT class saves common fields without accepting IT-only updates", () => {

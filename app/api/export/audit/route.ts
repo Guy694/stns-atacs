@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   // SEC-12: toCsv เติม ' นำหน้าค่าที่ Excel จะตีความเป็นสูตร
-  const csv = toCsv([["id", "created_at", "user_name", "action", "entity", "entity_id", "summary"], ...csvRows], { bom: false });
+  const csv = toCsv([["ลำดับ", "วันเวลา", "ผู้ทำรายการ", "การกระทำ", "ประเภทข้อมูล", "รหัสข้อมูล", "สรุป"], ...csvRows], { bom: false });
 
   const today = todayBangkok();
   return new NextResponse("\ufeff" + csv, {

@@ -85,6 +85,8 @@ export default async function MonthlyAssetReportPrintPage({ searchParams }: Prop
         </div>
       </div>
 
+      {/* จอแคบ: เลื่อนกระดาษ A4 ในแนวนอนแทนการล้นหน้า */}
+      <div className="overflow-x-auto print:overflow-visible">
       <div className="mr-paper">
         <section className="mr">
           <div className="mr-head">
@@ -174,6 +176,7 @@ export default async function MonthlyAssetReportPrintPage({ searchParams }: Prop
           {note && <p className="mr-note">{note}</p>}
           {signature}
         </section>
+      </div>
       </div>
     </main>
   );

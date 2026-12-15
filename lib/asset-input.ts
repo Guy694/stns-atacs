@@ -14,17 +14,55 @@ export type ExistingAssetFields = Partial<Omit<AssetInput, "rowNo">> & { extensi
 const IT_FIELDS = ["deviceType", "assetGroup", "operatingSystem", "operatingSystemVersion", "privateIp", "publicIp"] as const;
 const COMMON_TEXT_FIELDS = ["usageDescription", "ownerName", "locationDetail", "manufacturerBrand", "manufacturerModel", "manufacturerSpecification", "serialNumber", "purchaseOrderNo"] as const;
 const DATE_FIELDS = ["purchaseDate", "maintenanceStartDate", "maintenanceEndDate", "installedAt", "warrantyEndDate"] as const;
+const DATE_LABELS: Record<(typeof DATE_FIELDS)[number], string> = {
+  purchaseDate: "วันที่ได้มา",
+  maintenanceStartDate: "วันเริ่ม MA",
+  maintenanceEndDate: "วันสิ้นสุด MA",
+  installedAt: "วันที่ติดตั้ง/เริ่มใช้งาน",
+  warrantyEndDate: "วันสิ้นสุดการรับประกัน",
+};
+
+/** ขนาดสูงสุดตามคอลัมน์ใน information_assets (VARCHAR/TEXT) ตรวจก่อนบันทึกเพื่อให้ขั้นตรวจสอบไฟล์แจ้งได้ตรงช่อง */
+export const ASSET_TEXT_LIMITS = {
+  assetName: { label: "ชื่อครุภัณฑ์", max: 255 },
+  assetRegistrationNo: { label: "เลขครุภัณฑ์", max: 100 },
+  usageDescription: { label: "ลักษณะการใช้งาน", max: 10000 },
+  ownerName: { label: "ผู้รับผิดชอบ", max: 255 },
+  locationDetail: { label: "ที่ตั้ง", max: 255 },
+  manufacturerBrand: { label: "ยี่ห้อ", max: 255 },
+  manufacturerModel: { label: "รุ่น", max: 255 },
+  manufacturerSpecification: { label: "คุณลักษณะ", max: 10000 },
+  serialNumber: { label: "หมายเลขเครื่อง", max: 255 },
+  purchaseOrderNo: { label: "เลขที่สัญญา/ใบสั่งซื้อ", max: 100 },
+  assetGroup: { label: "กลุ่มย่อยเดิม", max: 100 },
+  deviceType: { label: "ประเภทอุปกรณ์", max: 100 },
+  operatingSystem: { label: "ระบบปฏิบัติการ", max: 255 },
+  operatingSystemVersion: { label: "รุ่นระบบปฏิบัติการ", max: 255 },
+  privateIp: { label: "IP ภายใน", max: 45 },
+  publicIp: { label: "IP สาธารณะ", max: 45 },
+} as const;
+
+/** DECIMAL(15,2) */
+export const PURCHASE_PRICE_MAX = 9_999_999_999_999.99;
+
+function checkTextLimits(fields: AssetFields) {
+  for (const [key, limit] of Object.entries(ASSET_TEXT_LIMITS)) {
+    const value = fields[key];
+    if (value !== undefined && value.trim().length > limit.max) throw new Error(`${limit.label}ต้องไม่เกิน ${limit.max.toLocaleString("en-US")} ตัวอักษร`);
+  }
+}
 
 /** Forms send empty strings to clear fields. CSV adapters omit blank cells to preserve existing data. */
 export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFields): Omit<AssetInput, "surveyId"> {
   const assetClass = parseAssetClass(fields.assetClass, existing?.assetClass);
   const isIt = isItAsset({ assetClass });
   const assetName = fields.assetName?.trim() ?? existing?.assetName ?? "";
-  if (!assetName) throw new Error("กรุณาระบุชื่อทรัพย์สิน (asset_name)");
+  if (!assetName) throw new Error("กรุณาระบุชื่อครุภัณฑ์");
+  checkTextLimits(fields);
   let assetCategory = existing?.assetCategory ?? "Hardware";
   if (isIt) {
     if (fields.assetCategory !== undefined && !["Hardware", "Software"].includes(fields.assetCategory)) {
-      throw new Error("asset_category ต้องเป็น Hardware หรือ Software");
+      throw new Error("หมวดคอมพิวเตอร์ต้องเป็น Hardware หรือ Software");
     }
     assetCategory = (fields.assetCategory as typeof assetCategory | undefined) ?? assetCategory;
   } else {
@@ -71,10 +109,10 @@ export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFi
   const deviceType = result.deviceType ?? existing?.deviceType;
   const license = fields.windowsLicenseStatus ?? existing?.windowsLicenseStatus;
   if (isIt && fields.windowsLicenseStatus && !WINDOWS_LICENSE_STATUS_VALUES.includes(fields.windowsLicenseStatus as WindowsLicenseStatus)) {
-    throw new Error("windows_license_status ต้องเป็น Genuine หรือ Pirated");
+    throw new Error("สถานะลิขสิทธิ์ Windows ต้องเป็น Genuine หรือ Pirated");
   }
   if (requiresWindowsLicense({ assetClass, assetCategory, deviceType }) && !license) {
-    throw new Error("ครุภัณฑ์คอมพิวเตอร์ต้องระบุ windows_license_status เป็น Genuine หรือ Pirated");
+    throw new Error("ครุภัณฑ์คอมพิวเตอร์ต้องระบุสถานะลิขสิทธิ์ Windows เป็น Genuine หรือ Pirated");
   }
   if (isIt && fields.windowsLicenseStatus !== undefined) result.windowsLicenseStatus = (fields.windowsLicenseStatus || null) as WindowsLicenseStatus | null;
 
@@ -86,7 +124,8 @@ export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFi
     if (fields.purchasePrice.trim() === "") result.purchasePrice = null;
     else {
       const price = parseMoney(fields.purchasePrice);
-      if (price === null) throw new Error("ราคาที่ซื้อต้องเป็นตัวเลขที่ไม่ติดลบ");
+      if (price === null) throw new Error("ราคาที่ได้มาต้องเป็นตัวเลขที่ไม่ติดลบ");
+      if (price > PURCHASE_PRICE_MAX) throw new Error("ราคาที่ได้มาต้องไม่เกิน 9,999,999,999,999.99 บาท");
       result.purchasePrice = price;
     }
   }
@@ -96,12 +135,12 @@ export function parseAssetFields(fields: AssetFields, existing?: ExistingAssetFi
     if (value) {
       const date = new Date(`${value}T00:00:00Z`);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-        throw new Error(`${key} ต้องเป็นวันที่จริงในรูปแบบ YYYY-MM-DD`);
+        throw new Error(`${DATE_LABELS[key]}ต้องเป็นวันที่จริงในรูปแบบ YYYY-MM-DD (ค.ศ.)`);
       }
     }
     result[key] = value;
   }
-  if (result.purchaseDate && result.purchaseDate > todayBangkok()) throw new Error("วันที่ซื้อห้ามเกินวันที่ปัจจุบัน");
+  if (result.purchaseDate && result.purchaseDate > todayBangkok()) throw new Error("วันที่ได้มาห้ามเกินวันที่ปัจจุบัน");
   const start = result.maintenanceStartDate ?? existing?.maintenanceStartDate;
   const end = result.maintenanceEndDate ?? existing?.maintenanceEndDate;
   if (start && end && end < start) throw new Error("วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มสัญญา");

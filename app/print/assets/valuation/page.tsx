@@ -124,6 +124,8 @@ export default async function ValuationPrintPage({ searchParams }: Props) {
         </div>
       </div>
 
+      {/* จอแคบ: เลื่อนกระดาษ A4 ในแนวนอนแทนการล้นหน้า */}
+      <div className="overflow-x-auto print:overflow-visible">
       <div className="val-paper">
         <section className="val">
           <div className="val-head">
@@ -228,6 +230,7 @@ export default async function ValuationPrintPage({ searchParams }: Props) {
             </div>
           </div>
         </section>
+      </div>
       </div>
     </main>
   );

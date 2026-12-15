@@ -74,7 +74,7 @@ function normalizeCategory(value: string | undefined, legacyGroup: string | unde
   const raw = (value || legacyGroup || "Hardware").trim().toLowerCase();
   if (["software", "system", "application", "app", "os"].includes(raw)) return "Software";
   if (["hardware", "network", "storage", "computer", "คอมพิวเตอร์"].includes(raw)) return "Hardware";
-  throw new Error("asset_category ต้องเป็น Hardware หรือ Software");
+  throw new Error("หมวดคอมพิวเตอร์ต้องเป็น Hardware หรือ Software");
 }
 
 const COLUMN_FIELDS = {
@@ -94,7 +94,7 @@ const COLUMN_FIELDS = {
 } as const;
 
 function buildInput(row: ImportRow, surveyId: number, workGroupId: number | undefined, updatedBy: string, existingRow?: ExistingAssetRow): AssetInput {
-  if (!cell(row, "asset_name")) throw new Error("กรุณาระบุ asset_name");
+  if (!cell(row, "asset_name")) throw new Error("กรุณาระบุชื่อครุภัณฑ์");
   const fields: AssetFields = {};
   const existing: Record<string, unknown> = {};
   for (const [column, field] of Object.entries(COLUMN_FIELDS)) {
@@ -347,8 +347,8 @@ export async function POST(req: NextRequest) {
            LIMIT 1`, [assetId]
         );
         existingAsset = existing[0];
-        if (!existingAsset) throw new Error("ไม่พบครุภัณฑ์ตาม id ที่ระบุ");
-        if (Number(existingAsset.facility_id) !== facilityId) throw new Error("id นี้ไม่ได้อยู่ในหน่วยบริการที่เลือก");
+        if (!existingAsset) throw new Error("ไม่พบครุภัณฑ์ตามรหัสอ้างอิงในระบบที่ระบุ");
+        if (Number(existingAsset.facility_id) !== facilityId) throw new Error("รหัสอ้างอิงในระบบนี้ไม่ได้อยู่ในหน่วยบริการที่เลือก");
         if (!canManageAssetRecord(user, existingAsset.facility_id)) throw new Error("คุณไม่มีสิทธิ์แก้ไขครุภัณฑ์รายการนี้");
       } else if (!canCreate) throw new Error("บัญชีนี้ไม่มีสิทธิ์เพิ่มทรัพย์สิน");
       const workGroupName = cell(row, "work_group_name");

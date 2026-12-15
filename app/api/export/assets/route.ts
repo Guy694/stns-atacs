@@ -1,5 +1,5 @@
 import { toCsv } from "@/lib/csv";
-import { IMPORT_COLUMNS, IMPORT_HEADERS, IMPORT_REQUIRED_RULES, IMPORT_THAI_HEADERS, importHeaderOf, importSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
+import { IMPORT_COLUMNS, IMPORT_HEADERS, IMPORT_REQUIRED_RULES, IMPORT_THAI_HEADERS, importHeaderOf, importTemplateSampleRow, REQUIREMENT_LABELS } from "@/lib/asset-import-columns";
 import { writeWorkbook, type Cell } from "@/lib/xlsx-writer";
 import { DETAIL_COLUMNS } from "@/lib/asset-details";
 import { assetClassSampleRow } from "@/lib/help/asset-add-guide";
@@ -31,15 +31,7 @@ function csvResponse(rows: unknown[][], filename: string) {
 }
 
 
-/** แถวตัวอย่างในไฟล์ต้นแบบ — ใช้ค่า example จากคำอธิบายคอลัมน์ เพื่อให้เอกสารกับไฟล์ตรงกันเสมอ */
-const IMPORT_SAMPLE_ROWS = [
-  importSampleRow({
-    ...Object.fromEntries(IMPORT_COLUMNS.map((column) => [column.column, column.example])),
-    // รหัสกลุ่มงานต่างกันในแต่ละหน่วยงาน จึงเว้นว่างในแถวตัวอย่าง (ดูรหัสจริงได้ที่หน้าจอนำเข้าข้อมูล)
-    work_group_id: "",
-    work_group_name: "",
-  }),
-];
+const IMPORT_SAMPLE_ROWS = [importTemplateSampleRow()];
 
 /**
  * ไฟล์ Excel ต้นแบบ 2 ชีต
@@ -59,7 +51,7 @@ function templateWorkbookResponse() {
   const docRows: Cell[][] = [
     [{ v: "คำอธิบายคอลัมน์ไฟล์นำเข้าทรัพย์สิน (ATACS)", s: { bold: true, size: 13 } }],
     [{ v: "กรอกข้อมูลในชีต “ข้อมูล” · ห้ามแก้ชื่อหัวคอลัมน์ (หัวที่มี * จำเป็นต้องกรอก) · ลบแถวตัวอย่างออกก่อนนำเข้าจริง · วันที่ทุกช่องใช้ ค.ศ. รูปแบบ YYYY-MM-DD", s: { size: 10 } }],
-    [{ v: "ตอนแก้ไขข้อมูลเดิม ให้ส่งออกข้อมูลปัจจุบันจากระบบมาแก้แล้วนำเข้ากลับ (คอลัมน์ id จะถูกใช้ระบุรายการ)", s: { size: 10 } }],
+    [{ v: "ตอนแก้ไขข้อมูลเดิม ให้ส่งออกข้อมูลปัจจุบันจากระบบมาแก้แล้วนำเข้ากลับ (คอลัมน์ รหัสอ้างอิงในระบบ ใช้ระบุรายการที่จะแก้ไข)", s: { size: 10 } }],
     [null],
     [
       { v: "หัวคอลัมน์", s: header },
@@ -173,7 +165,8 @@ export async function GET(req: NextRequest) {
     asset.assetRegistrationNo,
     asset.assetName,
     asset.assetClass,
-    asset.assetCategory ?? asset.assetGroup,
+    // หมวด Hardware/Software ใช้กับครุภัณฑ์คอมพิวเตอร์เท่านั้น (รายการอื่นเก็บ Hardware ไว้เพื่อโครงสร้างเดิม)
+    isItAsset(asset) ? asset.assetCategory ?? asset.assetGroup : "",
     asset.assetGroupDetail ?? "",
     asset.deviceType,
     asset.manufacturerBrand,

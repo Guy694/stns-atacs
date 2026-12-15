@@ -26,3 +26,19 @@ test("ยอดรวมแยกหน่วยงานรวมกันเ�
   assert.equal(Math.round(sum * 100), Math.round(report.totals.bookValue * 100));
   assert.equal(report.totals.count, 3);
 });
+
+test("ไฟล์ CSV ทะเบียนค่าเสื่อมใช้หัวคอลัมน์และค่าสถานะภาษาไทย", () => {
+  const { valuationCsvHeader, valuationCsvRow } = loadTs("lib/valuation-sheet.ts");
+  const header = [...valuationCsvHeader(2570)];
+  assert.equal(header[0], "รหัสอ้างอิงในระบบ");
+  assert.ok(header.includes("ค่าเสื่อมราคาปีงบ 2570"));
+  assert.ok(header.every((label) => /[ก-๙]/.test(label)), header.join(","));
+  const row = [...valuationCsvRow({
+    asset: { id: 7, assetRegistrationNo: "R-1", assetName: "โต๊ะ", facilityName: "รพ.สต.ก", assetClass: "Office", currentStatus: "Active" },
+    valuation: { status: "ok", startDate: "2020-01-01", cost: 10000, life: { years: 5, source: "schedule", categoryLabel: "ครุภัณฑ์สำนักงาน" }, annualDepreciation: 2000, accumulated: 9999, bookValue: 1, fullyDepreciatedOn: "2024-12-31" },
+    depreciationThisYear: 0,
+  }, "2026-12-15")];
+  assert.equal(row.length, header.length);
+  assert.equal(row[6], "พร้อมใช้งาน");
+  assert.equal(row[10], "ตามตารางอายุการใช้งาน");
+});

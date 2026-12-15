@@ -83,7 +83,7 @@ const CORE_COLUMNS: ColumnInfo[] = [
     example: "IT",
     note: "เว้นว่าง = IT (ครุภัณฑ์คอมพิวเตอร์) · ประเภทนี้เป็นตัวกำหนดอายุการใช้งานและอัตราค่าเสื่อมราคา",
   },
-  { column: "asset_category", label: "หมวด (เฉพาะครุภัณฑ์คอมพิวเตอร์)", requirement: "conditional", format: "รหัส", allowed: "Hardware, Software", example: "Hardware", note: "ใช้เฉพาะเมื่อ asset_class = IT" },
+  { column: "asset_category", label: "หมวด (เฉพาะครุภัณฑ์คอมพิวเตอร์)", requirement: "conditional", format: "รหัส", allowed: "Hardware, Software", example: "Hardware", note: "ใช้เฉพาะเมื่อ ประเภทครุภัณฑ์ = IT" },
   { column: "asset_group", label: "กลุ่มย่อยเดิม", requirement: "optional", format: "ข้อความ", example: "Computer", note: "ข้อมูลเดิมของระบบ ไม่จำเป็นสำหรับข้อมูลใหม่" },
   { column: "device_type", label: "ประเภทอุปกรณ์", requirement: "optional", format: "ข้อความ", example: "Desktop", note: "ควรใช้ชื่อที่มีอยู่แล้วในระบบ (ตั้งค่า > ประเภทอุปกรณ์)" },
   { column: "subtype_id", label: "รหัสประเภทย่อย", requirement: "optional", format: "ตัวเลข", example: "", note: "ใช้กับครุภัณฑ์ที่ไม่ใช่คอมพิวเตอร์ · ใส่ __CLEAR__ เพื่อล้างค่าเดิมตอนแก้ไข" },
@@ -93,7 +93,7 @@ const CORE_COLUMNS: ColumnInfo[] = [
   { column: "serial_number", label: "Serial Number", requirement: "optional", format: "ข้อความ", example: "SN-0001", note: "ห้ามซ้ำภายในหน่วยงานเดียวกัน (ยกเว้นค่าอย่าง -, N/A, ไม่มี)" },
   { column: "operating_system", label: "ระบบปฏิบัติการ", requirement: "optional", format: "ข้อความ", example: "Windows", note: "ใช้เฉพาะครุภัณฑ์คอมพิวเตอร์" },
   { column: "operating_system_version", label: "รุ่นระบบปฏิบัติการ", requirement: "optional", format: "ข้อความ", example: "11 Pro" },
-  { column: "windows_license_status", label: "สถานะลิขสิทธิ์ Windows", requirement: "conditional", format: "รหัส", allowed: "Genuine (Windows แท้), Pirated (Windows เถื่อน)", example: "Genuine", note: "จำเป็นเมื่อเป็นเครื่องคอมพิวเตอร์ (asset_class = IT, Hardware, device_type เป็น Desktop/Notebook/คอมพิวเตอร์)" },
+  { column: "windows_license_status", label: "สถานะลิขสิทธิ์ Windows", requirement: "conditional", format: "รหัส", allowed: "Genuine (Windows แท้), Pirated (Windows เถื่อน)", example: "Genuine", note: "จำเป็นเมื่อเป็นเครื่องคอมพิวเตอร์ (ประเภทครุภัณฑ์ = IT, หมวด Hardware, ประเภทอุปกรณ์เป็น Desktop/Notebook/คอมพิวเตอร์)" },
   { column: "private_ip", label: "IP ภายใน", requirement: "optional", format: "IPv4 หรือ IPv4/prefix", example: "192.168.1.10" },
   { column: "public_ip", label: "IP สาธารณะ", requirement: "optional", format: "IPv4", example: "" },
   { column: "owner_name", label: "ผู้รับผิดชอบ / ผู้ครอบครอง", requirement: "optional", format: "ข้อความ", example: "นางสาวสมหญิง ใจดี" },
@@ -104,7 +104,7 @@ const CORE_COLUMNS: ColumnInfo[] = [
   { column: "purchase_order_no", label: "เลขที่ใบสั่งซื้อ / สัญญา", requirement: "optional", format: "ข้อความ", example: "PO-2569-001" },
   { column: "maintenance_start_date", label: "วันเริ่ม MA", requirement: "optional", format: "YYYY-MM-DD", example: "2026-06-16" },
   { column: "maintenance_end_date", label: "วันสิ้นสุด MA", requirement: "optional", format: "YYYY-MM-DD", example: "2029-06-15", note: "ใช้เตือนสัญญาใกล้หมดอายุ" },
-  { column: "installed_at", label: "วันที่ติดตั้ง / เริ่มใช้งาน", requirement: "optional", format: "YYYY-MM-DD", example: "2026-06-20", note: "ใช้แทนวันที่ได้มาในการคิดค่าเสื่อม เมื่อไม่มี purchase_date" },
+  { column: "installed_at", label: "วันที่ติดตั้ง / เริ่มใช้งาน", requirement: "optional", format: "YYYY-MM-DD", example: "2026-06-20", note: "ใช้แทนวันที่ได้มาในการคิดค่าเสื่อม เมื่อไม่มีวันที่ได้มา" },
   { column: "usage_description", label: "ลักษณะการใช้งาน", requirement: "optional", format: "ข้อความ", example: "ใช้งานธุรการ" },
   { column: "useful_life_years", label: "อายุการใช้งาน (ปี)", requirement: "optional", format: "ตัวเลข", example: "", note: "เว้นว่างให้ระบบใช้ค่าตามตารางอายุการใช้งานของกระทรวง · ใส่ __CLEAR__ เพื่อกลับไปใช้ค่าตามตาราง" },
   { column: "asset_code_prefix", label: "คำนำหน้าเลขครุภัณฑ์", requirement: "optional", format: "ข้อความ", example: "สสจ.สต.", note: "เว้นว่างให้ใช้ค่าประจำหน่วยงาน" },
@@ -120,7 +120,7 @@ const CORE_COLUMNS: ColumnInfo[] = [
     format: "รหัส",
     allowed: MONEY_INTERFACE_TYPES.map((item) => item.value === item.label ? item.value : `${item.value} (${item.label})`).join(", "),
     example: "Interface",
-    note: "จำเป็นทุกแถว แยกจากแหล่งเงิน (funding_source) · แก้ไขรายการเดิมที่เคยระบุแล้วเว้นว่างได้ ระบบคงค่าเดิม",
+    note: "จำเป็นทุกแถว แยกจากคอลัมน์ แหล่งเงิน · แก้ไขรายการเดิมที่เคยระบุแล้วเว้นว่างได้ ระบบคงค่าเดิม",
   },
   { column: "unit_name", label: "หน่วยนับ", requirement: "optional", format: "ข้อความ ไม่เกิน 30 ตัวอักษร", example: "เครื่อง", note: "เช่น เครื่อง ชุด ตัว คัน" },
 ];
@@ -266,6 +266,16 @@ export function importSampleRow(values: Record<string, string>) {
   return IMPORT_HEADERS.map((header) => values[header] ?? "");
 }
 
+/** แถวตัวอย่างในไฟล์ต้นแบบ (Excel/CSV และ docs/atacs-assets-import-example.csv) — ใช้ค่า example ของทุกคอลัมน์ */
+export function importTemplateSampleRow() {
+  return importSampleRow({
+    ...Object.fromEntries(IMPORT_COLUMNS.map((column) => [column.column, column.example])),
+    // รหัสกลุ่มงานต่างกันในแต่ละหน่วยงาน จึงเว้นว่างในแถวตัวอย่าง (ดูรหัสจริงได้ที่หน้าจอนำเข้าข้อมูล)
+    work_group_id: "",
+    work_group_name: "",
+  });
+}
+
 /**
  * สรุปข้อมูลที่ต้องกรอกในไฟล์นำเข้า — แสดงในหน้าต่างนำเข้า คู่มือ และชีตคำอธิบายของไฟล์ Excel
  * ทุกคอลัมน์ที่ "จำเป็นบางกรณี" ต้องมีเงื่อนไขอยู่ในรายการนี้ (ตรวจในเทสต์)
@@ -275,7 +285,7 @@ export const IMPORT_REQUIRED_RULES: ReadonlyArray<{ when: string; columns: reado
   { when: "ทุกแถว (แยกจากแหล่งเงิน)", columns: ["money_interface_type"], detail: `${MONEY_INTERFACE_TYPE_TITLE}: Interface หรือ NonInterface (แก้ไขรายการที่เคยระบุแล้ว เว้นว่างได้)` },
   { when: "หน่วยบริการที่มีกลุ่มงาน", columns: ["work_group_id", "work_group_name"], detail: "กรอกอย่างใดอย่างหนึ่ง ดูรหัสได้ในหน้าต่างนำเข้าเมื่อเลือกหน่วยบริการ" },
   { when: "ไม่ใช่ครุภัณฑ์คอมพิวเตอร์", columns: ["asset_class"], detail: "รหัสประเภทภาษาอังกฤษ เช่น Office Vehicle Medical ถ้าเว้นว่าง ระบบถือเป็น IT" },
-  { when: "ครุภัณฑ์คอมพิวเตอร์ (asset_class = IT)", columns: ["asset_category"], detail: "Hardware หรือ Software ถ้าเว้นว่าง ระบบถือเป็น Hardware" },
+  { when: "ครุภัณฑ์คอมพิวเตอร์ (ประเภทครุภัณฑ์ = IT)", columns: ["asset_category"], detail: "Hardware หรือ Software ถ้าเว้นว่าง ระบบถือเป็น Hardware" },
   { when: "คอมพิวเตอร์ Desktop / Notebook", columns: ["windows_license_status"], detail: "Genuine (Windows แท้) หรือ Pirated (Windows เถื่อน)" },
 
   { when: "แก้ไขรายการเดิม", columns: ["id"], detail: "ใช้ id จากไฟล์ส่งออกล่าสุดของหน่วยบริการเดียวกัน เพิ่มรายการใหม่ให้เว้นว่าง" },

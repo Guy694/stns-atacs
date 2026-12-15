@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   // toCsv prefixes values Excel would treat as formulas (SEC-12)
   const csv = toCsv(
     [
-      ["id", "created_at", "event_type", "event_label", "ip_address", "identity", "path", "detail"],
+      ["ลำดับ", "วันเวลา", "รหัสเหตุการณ์", "เหตุการณ์", "IP", "ผู้ใช้ / ตัวตน", "หน้าที่เข้าถึง", "รายละเอียด"],
       ...rows.map((row) => [row.id, row.createdAt, row.eventType, describeSecurityEvent(row.eventType).label, row.ip, row.identity ?? "", row.path ?? "", row.detail ?? ""]),
     ],
     { bom: false }

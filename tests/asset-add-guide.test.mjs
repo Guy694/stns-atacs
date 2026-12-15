@@ -63,3 +63,17 @@ test("คำอธิบายคอลัมน์ตรงกับค่า�
   assert.doesNotMatch(column("current_status").allowed, /Disposed|Lost/);
   assert.doesNotThrow(() => parseAssetFields({ assetName: "PC", assetClass: "IT", assetCategory: "Hardware", deviceType: "Desktop", windowsLicenseStatus: "Pirated", moneyInterfaceType: "Interface" }));
 });
+
+test("ข้อความผิดพลาดในคู่มือตรงกับข้อความที่ระบบแจ้งจริง (กันคู่มือล้าสมัย)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { IMPORT_ERRORS: errors } = loadTs("lib/help/asset-add-guide.ts");
+  const files = ["lib/asset-input.ts", "lib/asset-import-check.ts", "lib/asset-details.ts", "lib/asset-policy.ts", "lib/acquisition-options.ts", "app/api/import/assets/route.ts"];
+  const source = (await Promise.all(files.map((file) => readFile(new URL(`../${file}`, import.meta.url), "utf8"))))
+    .join("\n")
+    .replaceAll("${MONEY_INTERFACE_TYPE_TITLE}", "ประเภทการนำเข้าข้อมูลเงิน");
+  for (const item of errors) {
+    for (const part of item.message.split(/…| \/ /).map((text) => text.trim()).filter(Boolean)) {
+      assert.ok(source.includes(part), `ข้อความในคู่มือไม่พบในระบบ: "${part}" (${item.message})`);
+    }
+  }
+});
