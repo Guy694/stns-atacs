@@ -21,6 +21,7 @@ import { countEventsByType, dailyEventCounts, listSecurityEvents, topSuspiciousI
 import { readSecurityFilter, SECURITY_WINDOWS, type SecurityFilterParams } from "@/lib/security-filter";
 import { buildSystemChecks, overallStatus, type CheckStatus } from "@/lib/system-health";
 import { probeSystem } from "@/lib/system-health-probe";
+import { serverSecurityChecks } from "@/lib/security-checks";
 
 import { getPasswordLoginState, loginMethodCoverage } from "@/lib/password-login";
 
@@ -89,6 +90,8 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
   ensureIpGeoInBackground(sessionIps.filter((ip) => !sessionGeo.has(ip)));
   const checks = buildSystemChecks(system, { backupMaxAgeHours: Number(process.env.BACKUP_MAX_AGE_HOURS ?? 36) || 36 });
   const overall = overallStatus(checks);
+  const securityChecks = serverSecurityChecks();
+  const securityWarnings = securityChecks.filter((check) => check.status === "warn").length;
 
   let loadError = "";
   let data: {
@@ -181,6 +184,27 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
         <p className="mt-3 text-xs text-[var(--muted)]">
           ระบบเฝ้าดู (stn-atacs-watchdog) ตรวจ <code>/api/health/</code> ทุก 1 นาที ล่มติดกัน 3 ครั้งจะแจ้ง Telegram เตือนซ้ำทุก 30 นาที และแจ้งเมื่อกลับมาใช้งานได้
         </p>
+      </section>
+
+      <section id="server-security-checks" className="glass-panel rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">ตรวจการตั้งค่าความปลอดภัยของเซิร์ฟเวอร์</h2>
+          <StatusBadge tone={securityWarnings ? "warning" : "success"}>{securityWarnings ? `ควรแก้ ${securityWarnings} ข้อ` : "ผ่านทุกข้อ"}</StatusBadge>
+        </div>
+        <p className="mt-1 text-xs text-[var(--muted)]">ตรวจจากตัวแปรแวดล้อมของแอป แสดงเฉพาะผลตรวจ ไม่แสดงค่าลับ แก้ได้ที่ไฟล์ .env ของ compose บนเซิร์ฟเวอร์</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {securityChecks.map((check) => (
+            <li key={check.key} className="rounded-xl border border-[var(--line)] bg-white p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{check.label}</span>
+                <StatusBadge tone={check.status === "ok" ? "success" : check.status === "warn" ? "warning" : "neutral"} className="shrink-0 text-[10px]">
+                  {check.status === "ok" ? "ผ่าน" : check.status === "warn" ? "ควรแก้" : "ข้อมูล"}
+                </StatusBadge>
+              </div>
+              <p className="mt-1.5 break-words text-xs text-[var(--muted)]">{check.detail}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {locked && (

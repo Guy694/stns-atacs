@@ -50,7 +50,61 @@ export function providerIdConfig(env: Env = process.env, origin = "", base = APP
   if (!config.healthClientId || !config.healthSecret || !config.providerClientId || !config.providerSecret) return disabled("ยังตั้งค่า Health ID / Provider ID ไม่ครบ");
   if (config.bindingKey.length < 32 || config.bindingKey === value(env, "AUTH_SECRET")) return disabled("PROVIDER_ID_BINDING_KEY ต้องยาวอย่างน้อย 32 ตัวและแยกจาก AUTH_SECRET");
   if (!value(env, "AUTH_SECRET")) return disabled("ยังไม่ได้ตั้งค่า AUTH_SECRET");
+  const redirectProblem = redirectUriProblem(config.redirectUri, environment, base);
+  if (redirectProblem) return disabled(redirectProblem);
   return { ...config, enabled: true };
+}
+
+/**
+ * Health ID จะส่ง code กลับไปที่ redirect URI นี้ จึงต้องเป็น https และเป็น callback ของระบบเท่านั้น
+ * (หลัง CloudWAF ค่า origin จาก Host เป็น http — ให้ตั้ง PROVIDER_ID_REDIRECT_URI เป็น https ตรง ๆ)
+ * ค่าที่ยังไม่มี origin (หน้า login เรียกโดยไม่รู้ origin) ข้ามการตรวจ route จะตรวจอีกครั้งตอนใช้จริง
+ */
+function redirectUriProblem(redirectUri: string, environment: "prd" | "uat", base: string) {
+  if (redirectUri.startsWith("/")) return null;
+  let url: URL;
+  try {
+    url = new URL(redirectUri);
+  } catch {
+    return "PROVIDER_ID_REDIRECT_URI ไม่ใช่ URL ที่ถูกต้อง";
+  }
+  const localUat = environment === "uat" && url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname);
+  if (url.protocol !== "https:" && !localUat) return "Redirect URI ของ Provider ID ต้องเป็น https (ตั้ง PROVIDER_ID_REDIRECT_URI)";
+  if (url.username || url.password || url.search || url.hash) return "PROVIDER_ID_REDIRECT_URI ต้องไม่มีชื่อผู้ใช้ query หรือ #";
+  const expected = `${base}${PROVIDER_ID_CALLBACK_PATH}`.replace(/\/+$/, "");
+  if (url.pathname.replace(/\/+$/, "") !== expected) return `Redirect URI ของ Provider ID ต้องลงท้ายด้วย ${expected}/`;
+  return null;
+}
+
+/** ปุ่ม Provider ID ใช้ได้เมื่อเซิร์ฟเวอร์ตั้งค่าครบ และผู้ดูแลระบบเปิดไว้ในหน้าตั้งค่า (app_settings auth.provider.enabled) */
+export const PROVIDER_ID_SETTING_KEY = "auth.provider.enabled";
+export function providerLoginAvailable(config: ProviderIdConfig, enabledByAdmin: boolean): ProviderIdConfig {
+  if (!config.enabled) return config;
+  if (!enabledByAdmin) return { ...config, enabled: false, reason: "ผู้ดูแลระบบปิดการเข้าสู่ระบบด้วย Provider ID ไว้" };
+  return config;
+}
+
+/** state ใน cookie ผูกกับ UAT/PRD เพื่อไม่ให้ใช้ข้ามสภาพแวดล้อมได้ */
+export function providerStateCookieValue(environment: string, state: string) {
+  return `${environment}.${state}`;
+}
+
+export function providerStateMatches(cookieValue: string | undefined, queryState: string | null | undefined, environment: string) {
+  if (!cookieValue || !queryState) return false;
+  const expected = Buffer.from(providerStateCookieValue(environment, queryState));
+  const actual = Buffer.from(cookieValue);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+export const PROVIDER_ID_MAX_CODE_LENGTH = 4096;
+
+/** ผลที่ Health ID ส่งกลับมา: ผู้ใช้ยกเลิก (error=…), ไม่มี code หรือ code ยาวผิดปกติ */
+export function readProviderCallback(params: URLSearchParams): { kind: "denied"; error: string } | { kind: "failed" } | { kind: "ok"; code: string } {
+  const error = params.get("error")?.trim();
+  if (error) return { kind: "denied", error: error.slice(0, 100) };
+  const code = params.get("code")?.trim() ?? "";
+  if (!code || code.length > PROVIDER_ID_MAX_CODE_LENGTH) return { kind: "failed" };
+  return { kind: "ok", code };
 }
 
 export function providerAuthorizeUrl(config: ProviderIdConfig, state: string) {

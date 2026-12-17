@@ -9,7 +9,7 @@ import { listAssets, getFacilityById, type AssetWithFacility } from "@/lib/asset
 import { fiscalYearOf } from "@/lib/asset-valuation";
 import { getCurrentUser } from "@/lib/auth";
 import { formatThaiDate } from "@/lib/date-format";
-import { getInspectionCommittee, getInspectionItems } from "@/lib/inspection";
+import { getInspectionById, getInspectionCommittee, getInspectionItems } from "@/lib/inspection";
 import { listFacilityWorkGroups } from "@/lib/facility-work-groups";
 import { canAccessAssetFacility } from "@/lib/permissions";
 import { hasPermission } from "@/lib/role-permissions";
@@ -49,7 +49,16 @@ export default async function AnnualCheckPrintPage({ searchParams }: Props) {
   const workGroupId = Number(one(params.workGroup)) || 0;
   const assetClass = one(params.assetClass);
   const yearBE = Number(one(params.year)) || fiscalYearOf(todayBangkok());
-  const inspectionId = Number(one(params.inspection)) || 0;
+  const requestedInspectionId = Number(one(params.inspection)) || 0;
+  // ผลตรวจนับและรายชื่อกรรมการแสดงได้เฉพาะรอบของหน่วยงานที่กำลังพิมพ์ และผู้มีสิทธิ์ดูการตรวจนับ
+  let inspectionId = 0;
+  if (Number.isSafeInteger(requestedInspectionId) && requestedInspectionId > 0) {
+    const [inspection, canViewInspection] = await Promise.all([
+      getInspectionById(requestedInspectionId).catch(() => null),
+      hasPermission(user.role, "inspection.view"),
+    ]);
+    if (inspection && canViewInspection && Number(inspection.facilityId) === facilityId) inspectionId = requestedInspectionId;
+  }
 
   const [facility, workGroups] = await Promise.all([
     getFacilityById(facilityId),

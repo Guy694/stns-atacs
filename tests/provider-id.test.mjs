@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { providerIdConfig, providerAuthorizeUrl, exchangeProviderIdentity, hashProviderSubject, ProviderIdError } = loadTs("lib/provider-id.ts", {}, { AbortSignal, URLSearchParams, Response });
+const { providerIdConfig, providerAuthorizeUrl, exchangeProviderIdentity, hashProviderSubject, ProviderIdError, providerStateCookieValue, providerStateMatches, readProviderCallback, providerLoginAvailable, PROVIDER_ID_MAX_CODE_LENGTH } = loadTs("lib/provider-id.ts", {}, { AbortSignal, URLSearchParams, Response });
 const { providerIdLinkForLogin } = loadTs("lib/provider-id-link.ts");
 
 const KEY = "b".repeat(64);
@@ -109,4 +109,45 @@ test("ชื่อไม่ตรงไม่ผูก และ claim ของ
   assert.equal(providerIdLinkForLogin(claim, { first_name: "", last_name: "" }), "name_mismatch");
   assert.equal(providerIdLinkForLogin({ provider: "google", googleSub: "g", email: "a", issuedAt: 0 }, { first_name: "สมชาย", last_name: "ใจดี" }), null);
   assert.equal(providerIdLinkForLogin(null, { first_name: "สมชาย", last_name: "ใจดี" }), null);
+});
+
+test("redirect URI ต้องเป็น https และลงท้ายด้วย callback ของระบบ ห้ามได้มาจาก Host ที่เป็น http", () => {
+  const http = providerIdConfig(env, "http://stn.moph.go.th", "/stns-atacs");
+  assert.equal(http.enabled, false);
+  assert.match(http.reason, /https/);
+  assert.equal(providerIdConfig({ ...env, PROVIDER_ID_REDIRECT_URI: "https://stn.moph.go.th/stns-atacs/api/auth/provider-id/callback/" }, "http://stn.moph.go.th", "/stns-atacs").enabled, true);
+  assert.equal(providerIdConfig({ ...env, PROVIDER_ID_REDIRECT_URI: "https://evil.test/steal" }, origin, "/stns-atacs").enabled, false);
+  // UAT ทดสอบบนเครื่องพัฒนาได้
+  assert.equal(providerIdConfig({ ...env, PROVIDER_ID_ENV: "uat" }, "http://127.0.0.1:3100", "/stns-atacs").enabled, true);
+  assert.equal(providerIdConfig(env, "http://127.0.0.1:3100", "/stns-atacs").enabled, false, "PRD ต้อง https เสมอ");
+  // หน้า login ตรวจเฉพาะว่าตั้งค่าครบ (ยังไม่รู้ origin) — route จะตรวจ redirect URI จริงอีกครั้ง
+  assert.equal(providerIdConfig(env).enabled, true);
+});
+
+test("state ผูกกับสภาพแวดล้อม UAT/PRD และเทียบแบบตรงตัว", () => {
+  const cookie = providerStateCookieValue("prd", "abc-123");
+  assert.equal(providerStateMatches(cookie, "abc-123", "prd"), true);
+  assert.equal(providerStateMatches(cookie, "abc-123", "uat"), false);
+  assert.equal(providerStateMatches(cookie, "abc-124", "prd"), false);
+  assert.equal(providerStateMatches(undefined, "abc-123", "prd"), false);
+  assert.equal(providerStateMatches(cookie, "", "prd"), false);
+});
+
+test("อ่านผล callback: ผู้ใช้ยกเลิก, ไม่มี code, code ยาวผิดปกติ", () => {
+  const read = (query) => readProviderCallback(new URLSearchParams(query));
+  assert.equal(read("error=access_denied&state=x").kind, "denied");
+  assert.equal(read("state=x").kind, "failed");
+  assert.equal(read(`code=${"a".repeat(PROVIDER_ID_MAX_CODE_LENGTH + 1)}`).kind, "failed");
+  const ok = read("code=%20abc%20&state=x");
+  assert.equal(ok.kind, "ok");
+  assert.equal(ok.code, "abc");
+});
+
+test("ปุ่ม Provider ID ใช้ได้เมื่อเซิร์ฟเวอร์ตั้งค่าครบและผู้ดูแลเปิดในหน้าตั้งค่า", () => {
+  const ready = providerIdConfig(env, origin);
+  assert.equal(providerLoginAvailable(ready, true).enabled, true);
+  const off = providerLoginAvailable(ready, false);
+  assert.equal(off.enabled, false);
+  assert.match(off.reason, /ผู้ดูแลระบบปิด/);
+  assert.equal(providerLoginAvailable(providerIdConfig({ ...env, PROVIDER_ID_ENABLED: "0" }, origin), true).enabled, false);
 });

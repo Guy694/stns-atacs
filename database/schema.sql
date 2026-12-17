@@ -1,5 +1,5 @@
 -- ATACS (stn_atacs) — โครงสร้างฐานข้อมูลล่าสุด (ไม่มีข้อมูล)
--- สร้างจาก mysqldump --no-data เมื่อ 2026-12-15 ตรงกับฐานข้อมูลจริงที่ commit 69f3dab
+-- สร้างจาก mysqldump --no-data เมื่อ 2026-12-17 ตรงกับฐานข้อมูลจริงที่ commit ef70a19
 -- ใช้ตั้งฐานข้อมูลใหม่บนเครื่องพัฒนา: ดู docs/DEVELOPMENT.md
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS=0;
@@ -21,7 +21,7 @@ CREATE TABLE `agent_devices` (
   `facility_id` int NOT NULL,
   `enrollment_id` int DEFAULT NULL,
   `linked_asset_id` int DEFAULT NULL COMMENT 'ผูกกับ information_assets เมื่อต้องการสร้าง/อัปเดต asset อัตโนมัติ',
-  `auto_link_disabled` tinyint(1) NOT NULL DEFAULT '0' COMMENT '1 = à¸œà¸¹à¹‰à¸”à¸¹à¹à¸¥à¸¢à¸à¹€à¸¥à¸´à¸à¸à¸²à¸£à¸œà¸¹à¸à¸—à¸°à¹€à¸šà¸µà¸¢à¸™à¹€à¸­à¸‡ à¸«à¹‰à¸²à¸¡à¸œà¸¹à¸/à¸ªà¸£à¹‰à¸²à¸‡à¸—à¸°à¹€à¸šà¸µà¸¢à¸™à¸­à¸±à¸•à¹‚à¸™à¸¡à¸±à¸•à¸´',
+  `auto_link_disabled` tinyint(1) NOT NULL DEFAULT '0' COMMENT '1 = ผู้ดูแลยกเลิกการผูกทะเบียนเอง ห้ามผูก/สร้างทะเบียนอัตโนมัติ',
   `agent_uuid` char(36) COLLATE utf8mb4_general_ci NOT NULL,
   `agent_key_hash` char(64) COLLATE utf8mb4_general_ci NOT NULL COMMENT 'SHA-256 ของ device secret หลัง enroll สำเร็จ',
   `device_fingerprint` char(64) COLLATE utf8mb4_general_ci NOT NULL,
@@ -49,12 +49,12 @@ CREATE TABLE `agent_devices` (
   `last_seen_at` datetime DEFAULT NULL,
   `last_reported_at` datetime DEFAULT NULL,
   `raw_payload_json` longtext COLLATE utf8mb4_general_ci,
-  `health_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci COMMENT 'à¸ªà¸¸à¸‚à¸ à¸²à¸žà¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡à¸¥à¹ˆà¸²à¸ªà¸¸à¸”à¸ˆà¸²à¸ Agent 2.x (JSON à¸—à¸µà¹ˆà¸•à¸£à¸§à¸ˆà¹à¸¥à¹‰à¸§)',
+  `health_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci COMMENT 'สุขภาพเครื่องล่าสุดจาก Agent 2.x (JSON ที่ตรวจแล้ว)',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `uninstall_requested_at` datetime DEFAULT NULL COMMENT 'à¹€à¸§à¸¥à¸²à¸—à¸µà¹ˆà¸œà¸¹à¹‰à¸”à¸¹à¹à¸¥à¸ªà¸±à¹ˆà¸‡à¸–à¸­à¸™à¸à¸²à¸£à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡ Agent (NULL = à¹„à¸¡à¹ˆà¸¡à¸µà¸„à¸³à¸ªà¸±à¹ˆà¸‡)',
-  `uninstall_requested_by` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'à¸œà¸¹à¹‰à¸—à¸µà¹ˆà¸ªà¸±à¹ˆà¸‡à¸–à¸­à¸™à¸à¸²à¸£à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡ Agent',
-  `uninstalled_at` datetime DEFAULT NULL COMMENT 'à¹€à¸§à¸¥à¸²à¸—à¸µà¹ˆ Agent à¸¢à¸·à¸™à¸¢à¸±à¸™à¸§à¹ˆà¸²à¸–à¸­à¸™à¸à¸²à¸£à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡à¸•à¸±à¸§à¹€à¸­à¸‡à¹à¸¥à¹‰à¸§',
+  `uninstall_requested_at` datetime DEFAULT NULL COMMENT 'เวลาที่ผู้ดูแลสั่งถอนการติดตั้ง Agent (NULL = ไม่มีคำสั่ง)',
+  `uninstall_requested_by` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'ผู้ที่สั่งถอนการติดตั้ง Agent',
+  `uninstalled_at` datetime DEFAULT NULL COMMENT 'เวลาที่ Agent ยืนยันว่าถอนการติดตั้งตัวเองแล้ว',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_agent_devices_agent_uuid` (`agent_uuid`),
   UNIQUE KEY `uk_agent_devices_facility_fingerprint` (`facility_id`,`device_fingerprint`),
@@ -501,9 +501,9 @@ CREATE TABLE `information_assets` (
   `maintenance_end_date` date DEFAULT NULL COMMENT 'วันสิ้นสุดสัญญา',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `deleted_at` datetime DEFAULT NULL COMMENT 'à¹€à¸§à¸¥à¸²à¸—à¸µà¹ˆà¸¥à¸š (soft delete) â€” NULL = à¸¢à¸±à¸‡à¸­à¸¢à¸¹à¹ˆà¹ƒà¸™à¸—à¸°à¹€à¸šà¸µà¸¢à¸™',
-  `deleted_by_user_id` int DEFAULT NULL COMMENT 'à¸œà¸¹à¹‰à¸¥à¸š (users.id)',
-  `deleted_by` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'à¸Šà¸·à¹ˆà¸­à¸œà¸¹à¹‰à¸¥à¸š',
+  `deleted_at` datetime DEFAULT NULL COMMENT 'เวลาที่ลบ (soft delete) — NULL = ยังอยู่ในทะเบียน',
+  `deleted_by_user_id` int DEFAULT NULL COMMENT 'ผู้ลบ (users.id)',
+  `deleted_by` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'ชื่อผู้ลบ',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_information_assets_survey_asset_registration_no` (`survey_id`,`asset_registration_no`),
   KEY `idx_information_assets_row_no` (`row_no`),
@@ -591,7 +591,7 @@ CREATE TABLE `users` (
   `first_name` varchar(150) COLLATE utf8mb4_general_ci NOT NULL,
   `last_name` varchar(150) COLLATE utf8mb4_general_ci NOT NULL,
   `google_sub` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Google OpenID Connect subject identifier',
-  `provider_id_hash` char(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'HMAC à¸‚à¸­à¸‡ Provider ID account_id (à¹à¸¢à¸ UAT/PRD)',
+  `provider_id_hash` char(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'HMAC ของ Provider ID account_id (แยก UAT/PRD)',
   `officer_position` varchar(150) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'ตำแหน่งงานของเจ้าหน้าที่',
   `email` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL,
   `username` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'ชื่อผู้ใช้สำหรับ login แบบ username/password (ไม่บังคับ)',

@@ -25,48 +25,53 @@ function esc(value) {
   return `'${String(value).replace(/'/g, "\\'")}'`;
 }
 
-// ── ข้อมูล user ตัวอย่าง ────────────────────────────────────────────────
+// รหัสผ่านสุ่มใหม่ทุกครั้ง (ไม่มีรหัสผ่านตายตัวใน repo สาธารณะ) — ใช้เฉพาะฐานข้อมูลบนเครื่องพัฒนา
+function randomPassword() {
+  return `Dev-${crypto.randomBytes(9).toString("base64url")}9a`;
+}
+
+// ── ข้อมูล user ตัวอย่าง (บุคคลสมมติ) ──────────────────────────────────
 const users = [
   {
-    thaid_cid: "3901900015481",
-    first_name: "อิรฟาน",
-    last_name: "หลงเด็น",
-    email: "irfan.admin@satun.moph.go.th",
-    username: "atacs_admin",
-    password: "Admin@2026",
+    thaid_cid: null,
+    first_name: "ผู้ดูแล",
+    last_name: "ทดสอบ",
+    email: "admin@example.test",
+    username: "dev_admin",
+    password: randomPassword(),
     role: "admin",
     is_active: 1,
     note: "admin — ThaiD + username/password",
   },
   {
-    thaid_cid: "3900600012345",
-    first_name: "สุชาดา",
-    last_name: "ทองมาก",
-    email: "suchada.officer@satun.moph.go.th",
-    username: null,
+    thaid_cid: null,
+    first_name: "เจ้าหน้าที่",
+    last_name: "ทดสอบหนึ่ง",
+    email: "officer1@example.test",
+    username: "dev_officer_nopass",
     password: null,
     role: "officer",
     is_active: 1,
-    note: "officer — ThaiD เท่านั้น",
+    note: "officer — ไม่มีรหัสผ่าน (ใช้ทดสอบบัญชีที่ต้องเข้าด้วย ThaiD/Provider ID)",
   },
   {
     thaid_cid: null,
-    first_name: "นครินทร์",
-    last_name: "ชายสิทธิ์",
-    email: "nakharin.officer@satun.moph.go.th",
-    username: "nakharin",
-    password: "Officer@2026",
+    first_name: "เจ้าหน้าที่",
+    last_name: "ทดสอบสอง",
+    email: "officer2@example.test",
+    username: "dev_officer",
+    password: randomPassword(),
     role: "officer",
     is_active: 1,
     note: "officer — username/password เท่านั้น",
   },
   {
-    thaid_cid: "1901900088812",
-    first_name: "ธนพล",
-    last_name: "รัตนะ",
+    thaid_cid: null,
+    first_name: "เจ้าหน้าที่",
+    last_name: "ทดสอบสาม",
     email: null,
-    username: "thanaphon.r",
-    password: "Staff@2026",
+    username: "dev_staff",
+    password: randomPassword(),
     role: "officer",
     is_active: 1,
     note: "officer — ThaiD + username/password (ไม่มี email)",

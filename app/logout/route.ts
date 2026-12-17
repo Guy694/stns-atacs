@@ -4,8 +4,11 @@ import { destroySession } from "@/lib/auth";
 import { withBasePath } from "@/lib/base-path";
 import { getPublicRequestUrl } from "@/lib/request-url";
 import { secureCookiesEnabled } from "@/lib/cookie-security";
+import { isCrossSiteRequest } from "@/lib/request-guards";
 
 export async function POST(request: Request) {
+  // กันเว็บอื่นสั่งออกจากระบบแทนผู้ใช้ (CSRF)
+  if (isCrossSiteRequest(request.headers)) return new NextResponse("Forbidden", { status: 403 });
   await destroySession();
   // POST/Redirect/GET: 303 forces the browser to open the login page with GET.
   const loginPath = withBasePath(`/login/?notice=${encodeURIComponent("ออกจากระบบเรียบร้อยแล้ว")}`);

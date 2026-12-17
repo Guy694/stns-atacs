@@ -4,7 +4,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { getAppSetting, setAppSetting } from "@/lib/app-settings";
 import { getGoogleAuthStatus } from "@/lib/google-auth";
-import { providerIdConfig } from "@/lib/provider-id";
+import { getProviderIdLoginConfig } from "@/lib/provider-id-status";
 import { selectRows } from "@/lib/mysql";
 import {
   effectivePasswordLoginMode,
@@ -31,9 +31,13 @@ export type PasswordLoginState = {
 
 /** Never throws: an unreadable setting means password login stays on (fail open only towards "can still sign in"). */
 export async function getPasswordLoginState(): Promise<PasswordLoginState> {
-  const [raw, thaiId] = await Promise.all([getAppSetting(SETTING_KEY).catch(() => null), getThaiIdStatus().catch(() => ({ enabled: false }))]);
+  const [raw, thaiId, providerId] = await Promise.all([
+    getAppSetting(SETTING_KEY).catch(() => null),
+    getThaiIdStatus().catch(() => ({ enabled: false })),
+    getProviderIdLoginConfig().catch(() => ({ enabled: false })),
+  ]);
   const googleEnabled = getGoogleAuthStatus().enabled;
-  const providerIdEnabled = providerIdConfig().enabled;
+  const providerIdEnabled = providerId.enabled;
   const altLoginAvailable = thaiId.enabled || googleEnabled || providerIdEnabled;
   const stored = normalizePasswordLoginMode(raw);
   const { mode, override } = effectivePasswordLoginMode(stored, { altLoginAvailable, forceOn: forceOnFromEnv() });

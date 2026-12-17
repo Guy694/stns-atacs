@@ -32,6 +32,7 @@ function setup({ user = officer, create = true, update = true, existingFacility 
     "@/lib/asset-details": loadTs("lib/asset-details.ts"),
     "@/lib/asset-import-columns": loadTs("lib/asset-import-columns.ts"),
     "@/lib/asset-import-check": loadTs("lib/asset-import-check.ts"),
+    "@/lib/request-guards": loadTs("lib/request-guards.ts", {}, { Headers }),
     "next/server": { NextResponse: Response },
     "next/cache": { revalidatePath: () => {} },
     "@/lib/asset-input": loadTs("lib/asset-input.ts"),
@@ -63,7 +64,7 @@ function setup({ user = officer, create = true, update = true, existingFacility 
       updateAsset: async (id, input, option) => { writes.push(["update", id, input]); options.push(option); },
     },
   });
-  async function request({ facility = 10, csv = "asset_name\nPrinter", invalidFile = false, malformed = false, moneyType = "Interface", mode } = {}) {
+  async function request({ facility = 10, csv = "asset_name\nPrinter", invalidFile = false, malformed = false, moneyType = "Interface", mode, headers = {} } = {}) {
     // ประเภทการนำเข้าข้อมูลเงินจำเป็นทุกแถว เติมให้ทุกแถวเว้นแต่เทสต์ระบุเอง (moneyType: null)
     if (moneyType !== null && csv && !csv.split("\n")[0].includes("money_interface_type")) {
       csv = csv.split("\n").map((line, index) => `${line},${index === 0 ? "money_interface_type" : moneyType}`).join("\n");
@@ -72,7 +73,7 @@ function setup({ user = officer, create = true, update = true, existingFacility 
     form.set("facilityId", String(facility));
     if (mode) form.set("mode", mode);
     form.set("file", invalidFile ? "not a file" : new File([csv], "assets.csv"));
-    const response = await route.POST({ headers: new Headers(), nextUrl: new URL("http://localhost/api/import/assets"),
+    const response = await route.POST({ headers: new Headers(headers), nextUrl: new URL("http://localhost/api/import/assets"),
       formData: async () => { if (malformed) throw new Error("bad form"); return form; } });
     return { status: response.status, body: await response.json() };
   }
@@ -325,4 +326,14 @@ test("ขั้นตรวจสอบไฟล์แจ้งข้อมู�
   const real = await ctx.request({ moneyType: null, csv: "ชื่อครุภัณฑ์ *,เลขครุภัณฑ์,ประเภทการนำเข้าข้อมูลเงิน *\nโต๊ะ,REG-1,Interface\nเก้าอี้,REG-1,Interface\nตู้,REG-4,Interface" });
   assert.equal(real.body.created, 1);
   assert.equal(real.body.skipped, 2);
+});
+
+test("คำขอนำเข้าจากเว็บอื่น (CSRF) ถูกปฏิเสธก่อนอ่านไฟล์หรือบันทึก", async () => {
+  const { request, writes } = setup();
+  for (const site of ["cross-site", "same-site"]) {
+    const response = await request({ headers: { "sec-fetch-site": site } });
+    assert.equal(response.status, 403);
+  }
+  assert.equal(writes.length, 0);
+  assert.equal((await request({ headers: { "sec-fetch-site": "same-origin" } })).status, 200);
 });

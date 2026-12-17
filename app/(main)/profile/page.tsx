@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { SubmitButton } from "@/app/_components/ui/submit-button";
 import { getCurrentUser } from "@/lib/auth";
 import { formatThaiDateTime } from "@/lib/date-format";
 import { selectRows } from "@/lib/mysql";
@@ -10,6 +11,7 @@ import { ProfileForm } from "./_components/profile-form";
 import { ChangePasswordForm } from "./_components/change-password-form";
 import { FacilityForm } from "./_components/facility-form";
 import { MySessions } from "./_components/my-sessions";
+import { unlinkProviderIdAction } from "./actions";
 import { listActiveSessions } from "@/lib/session-admin";
 
 type UserDetailRow = RowDataPacket & {
@@ -70,6 +72,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     linked: ["success", "ผูก Provider ID กับบัญชีนี้แล้ว ครั้งต่อไปเข้าสู่ระบบด้วย Provider ID ได้ทันที"],
     name_mismatch: ["warning", "ยังไม่ได้ผูก Provider ID เพราะชื่อ-นามสกุลจาก Provider ID ไม่ตรงกับบัญชีนี้ กรุณาแก้ชื่อในโปรไฟล์ให้ตรงแล้วลองใหม่ หรือติดต่อผู้ดูแลระบบ"],
     taken: ["warning", "ยังไม่ได้ผูก Provider ID เพราะ Provider ID นี้ผูกกับบัญชีอื่นอยู่แล้ว กรุณาติดต่อผู้ดูแลระบบ"],
+    unlinked: ["success", "ยกเลิกการผูก Provider ID แล้ว ครั้งต่อไปเข้าสู่ระบบด้วยวิธีอื่น"],
+    unlink_blocked: ["warning", "ยกเลิกการผูก Provider ID ไม่ได้ เพราะบัญชีนี้ไม่มีวิธีเข้าสู่ระบบอื่นที่ใช้ได้ (ตั้งรหัสผ่านหรือผูก ThaiD/Google ก่อน)"],
+    not_linked: ["warning", "บัญชีนี้ยังไม่ได้ผูก Provider ID"],
   } as Record<string, [string, string]>)[typeof params.providerid === "string" ? params.providerid : ""];
   const mySessions = await listActiveSessions({ userId: user.id }).catch(() => ({ sessions: [], tracked: false }));
 
@@ -128,6 +133,18 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           currentFacilityId={user.facilityId ?? null}
           facilities={facilities}
         />
+      )}
+
+      {hasProviderId && (
+        <section className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
+          <div>
+            <h2 className="text-base font-semibold">Provider ID (Health ID)</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">บัญชีนี้ผูกกับ Provider ID แล้ว ยกเลิกได้เมื่อยังมีวิธีเข้าสู่ระบบอื่น (รหัสผ่าน ThaiD หรือ Google)</p>
+          </div>
+          <form action={unlinkProviderIdAction}>
+            <SubmitButton pendingText="กำลังยกเลิก…" className="secondary-action">ยกเลิกการผูก Provider ID</SubmitButton>
+          </form>
+        </section>
       )}
 
       <MySessions sessions={mySessions.sessions} notice={sessionNotice} />

@@ -11,6 +11,8 @@ import { getCurrentUser, hashPassword, splitDisplayName, verifyPassword, revokeU
 import { isDuplicateEntryError, normalizeProfileEmail } from "@/lib/input-guards";
 import { executeStatement, selectRows } from "@/lib/mysql";
 import { passwordPolicyError } from "@/lib/password-policy";
+import { getPasswordLoginState } from "@/lib/password-login";
+import { canUnlinkProviderId } from "@/lib/password-login-policy";
 
 async function getUser() {
   const user = await getCurrentUser();
@@ -97,4 +99,34 @@ export async function changePasswordAction(_prev: string | null, fd: FormData): 
   // SEC-09: เครื่องอื่นที่ยังค้างเซสชันเดิมอยู่ต้องหลุดทันที (เครื่องที่กำลังใช้อยู่ไม่หลุด)
   await revokeUserSessions(Number(user.id), { keepCurrent: true });
   return null;
+}
+
+/**
+ * ยกเลิกการผูก Provider ID ของบัญชีตัวเอง (ตามแบบ stn-cold-chain)
+ * อนุญาตเมื่อยังมีทางเข้าระบบอื่นที่ใช้ได้จริง เพื่อไม่ให้ผู้ใช้ล็อกตัวเองออก
+ */
+export async function unlinkProviderIdAction(): Promise<void> {
+  const user = await getUser();
+  const rows = await selectRows<RowDataPacket & { linked: number; has_password: number; other_external: number; has_username: number }>(
+    `SELECT provider_id_hash IS NOT NULL AS linked,
+            password_hash IS NOT NULL AS has_password,
+            username IS NOT NULL AS has_username,
+            (thaid_cid IS NOT NULL OR thaid_cid_hash IS NOT NULL OR google_sub IS NOT NULL) AS other_external
+     FROM users WHERE id = ? LIMIT 1`,
+    [user.id]
+  );
+  const row = rows[0];
+  if (!row || !Number(row.linked)) redirect("/profile?providerid=not_linked");
+  const { mode } = await getPasswordLoginState();
+  const problem = canUnlinkProviderId({
+    passwordMode: mode,
+    role: user.role,
+    hasPassword: Boolean(Number(row.has_password)) && Boolean(Number(row.has_username)),
+    otherExternalLogin: Boolean(Number(row.other_external)),
+  });
+  if (problem) redirect("/profile?providerid=unlink_blocked");
+  await executeStatement("UPDATE users SET provider_id_hash = NULL WHERE id = ?", [user.id]);
+  await writeAuditLog({ userId: user.id, userName: user.fullName, action: "update", entity: "users", entityId: user.id, summary: "ยกเลิกการผูก Provider ID ของบัญชีตัวเอง" });
+  revalidatePath("/profile");
+  redirect("/profile?providerid=unlinked");
 }

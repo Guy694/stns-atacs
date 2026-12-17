@@ -35,9 +35,11 @@ export async function updateFacilitySelfAction(_prev: string | null, fd: FormDat
   /**
    * SEC-01: `typecode` และ `district_name` เป็นตัวกำหนดขอบเขตสิทธิ์
    * (`managedAssetFacilityIds` ใน lib/auth.ts — หน่วยงานประเภท สสอ. ดูแลทั้งอำเภอ)
-   * จึงให้แก้ได้เฉพาะผู้มีสิทธิ์ facilities.manage ค่าที่ส่งมาจากผู้ใช้ทั่วไปจะถูกมองข้าม
+   * จึงให้แก้ได้เฉพาะผู้ดูแลระบบ (role admin) ค่าที่ส่งมาจากผู้ใช้อื่นจะถูกปฏิเสธและบันทึกไว้
    */
-  const canManageScope = await hasPermission(user.role, "facilities.manage");
+  // ผู้ได้สิทธิ์ facilities.manage ที่ไม่ใช่แอดมินแก้ได้เฉพาะชื่อ/ตำบล — ประเภทหน่วยงานและอำเภอขยายขอบเขต
+  // การเข้าถึงข้อมูลได้ (สสอ. ⇒ ทั้งอำเภอ) จึงเป็นสิทธิ์ของแอดมินเท่านั้น เช่นเดียวกับหน้าตั้งค่าหน่วยงาน
+  const canManageScope = user.role === "admin" && (await hasPermission(user.role, "facilities.manage"));
   const requestedTypecode = (fd.get("typecode") as string | null)?.trim() ?? "";
   const requestedDistrict = (fd.get("districtName") as string | null)?.trim() ?? "";
   const scopeChangeRequested =

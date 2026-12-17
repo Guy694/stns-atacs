@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { updateThaiDLoginToggleAction } from "@/app/(main)/admin/settings/auth/actions";
+import { updateProviderIdLoginToggleAction, updateThaiDLoginToggleAction } from "@/app/(main)/admin/settings/auth/actions";
+import { getProviderIdAdminStatus } from "@/lib/provider-id-status";
 import { getCurrentUser } from "@/lib/auth";
 import { getThaiIdStatus } from "@/lib/thaiid";
 import { SubmitButton } from "@/app/_components/ui/submit-button";
@@ -25,7 +26,7 @@ export default async function AuthSettingsPage({ searchParams }: AuthSettingsPag
 
   const params = await searchParams;
   const notice = readQueryValue(params.notice);
-  const thaiIdStatus = await getThaiIdStatus();
+  const [thaiIdStatus, providerId] = await Promise.all([getThaiIdStatus(), getProviderIdAdminStatus()]);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
@@ -64,6 +65,36 @@ export default async function AuthSettingsPage({ searchParams }: AuthSettingsPag
             <SubmitButton pendingText="กำลังบันทึก…" className={thaiIdStatus.enabled ? "danger-action" : "primary-action"}>
               <AppIcon name={thaiIdStatus.enabled ? "power-off" : "power-on"} size={16} />
               {thaiIdStatus.enabled ? "ปิด ThaiD Login" : "เปิด ThaiD Login"}
+            </SubmitButton>
+          </form>
+        </div>
+      </section>
+
+      <section className="glass-panel rounded-2xl p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Provider ID Login (Health ID)</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              บุคลากรสาธารณสุขเข้าสู่ระบบด้วย Health ID → Provider ID ใช้ได้เมื่อเซิร์ฟเวอร์ตั้งค่าครบและเปิดที่นี่
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+              ตั้งค่าเซิร์ฟเวอร์:
+              <StatusBadge tone={providerId.configured ? "success" : "neutral"}>{providerId.configured ? `ครบ (${providerId.environment.toUpperCase()})` : "ยังไม่ครบ"}</StatusBadge>
+              สวิตช์ผู้ดูแล:
+              <StatusBadge tone={providerId.enabledByAdmin ? "success" : "neutral"}>{providerId.enabledByAdmin ? "เปิด" : "ปิด"}</StatusBadge>
+              ใช้งานจริง:
+              <StatusBadge tone={providerId.effective ? "success" : "warning"}>{providerId.effective ? "ใช้ได้" : "ใช้ไม่ได้"}</StatusBadge>
+            </p>
+            {!providerId.configured && providerId.configReason ? (
+              <p className="mt-1 text-xs text-amber-700">หมายเหตุ: {providerId.configReason}</p>
+            ) : null}
+          </div>
+
+          <form action={updateProviderIdLoginToggleAction} className="flex items-center gap-2">
+            <input type="hidden" name="enabled" value={providerId.enabledByAdmin ? "false" : "true"} />
+            <SubmitButton pendingText="กำลังบันทึก…" className={providerId.enabledByAdmin ? "danger-action" : "primary-action"}>
+              <AppIcon name={providerId.enabledByAdmin ? "power-off" : "power-on"} size={16} />
+              {providerId.enabledByAdmin ? "ปิด Provider ID Login" : "เปิด Provider ID Login"}
             </SubmitButton>
           </form>
         </div>

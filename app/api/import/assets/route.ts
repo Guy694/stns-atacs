@@ -1,5 +1,7 @@
 import { DETAIL_COLUMNS } from "@/lib/asset-details";
 import { NextRequest, NextResponse } from "next/server";
+
+import { isCrossSiteRequest } from "@/lib/request-guards";
 import { revalidatePath } from "next/cache";
 import type { RowDataPacket } from "mysql2/promise";
 
@@ -216,6 +218,8 @@ async function loadImportLookups(rows: ReadonlyArray<Record<string, string>>, fa
 }
 
 export async function POST(req: NextRequest) {
+  // คำขอนำเข้าต้องมาจากหน้าเว็บของระบบเอง (กัน CSRF จากแอปอื่นบนโดเมนเดียวกัน)
+  if (isCrossSiteRequest(req.headers)) return NextResponse.json({ error: "คำขอไม่ได้มาจากหน้าเว็บของระบบ" }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) {
     await recordSecurityEvent({

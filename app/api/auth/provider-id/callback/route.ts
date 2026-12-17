@@ -10,17 +10,24 @@ import {
 import {
   exchangeProviderIdentity,
   hashProviderSubject,
-  providerIdConfig,
+  providerStateMatches,
   ProviderIdError,
   PROVIDER_ID_NEXT_COOKIE,
   PROVIDER_ID_STATE_COOKIE,
+  readProviderCallback,
 } from "@/lib/provider-id";
+import { getProviderIdLoginConfig } from "@/lib/provider-id-status";
 import { notifyTelegramSafe } from "@/lib/telegram";
-import { readRequestIp, recordSecurityEvent } from "@/lib/security";
+import { countRecentSecurityEventsByIp, readRequestIp, recordSecurityEvent } from "@/lib/security";
 import { safeNextPath } from "@/lib/input-guards";
 import { withBasePath } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 import { canBypassMaintenance, isMaintenanceEnabled } from "@/lib/maintenance";
+
+/** ล้มเหลวจาก IP เดียวเกินจำนวนนี้ใน 15 นาที → ปฏิเสธก่อนเรียก Health ID (กันลองซ้ำ/ยิง callback) */
+const MAX_IP_FAILURES = 20;
+const FAILURE_WINDOW_MINUTES = 15;
+const FAILURE_EVENTS = ["providerid_login_failed", "providerid_state_mismatch"] as const;
 
 function done(url: URL) {
   const response = NextResponse.redirect(url);
@@ -47,22 +54,32 @@ async function securityEvent(req: NextRequest, eventType: string, detail: string
 }
 
 export async function GET(req: NextRequest) {
-  const config = providerIdConfig(process.env, getPublicRequestOrigin(req));
+  // อ่าน state แล้วลบทิ้งทุกครั้ง (done() ลบ cookie) — ใช้ได้ครั้งเดียว
+  const config = await getProviderIdLoginConfig(getPublicRequestOrigin(req));
   const nextPath = safeNextPath(req.cookies.get(PROVIDER_ID_NEXT_COOKIE)?.value);
   const stateCookie = req.cookies.get(PROVIDER_ID_STATE_COOKIE)?.value;
   const queryState = req.nextUrl.searchParams.get("state")?.trim();
-  const code = req.nextUrl.searchParams.get("code")?.trim();
 
   if (!config.enabled) return done(loginUrl(req, config.reason ?? "Provider ID ไม่พร้อมใช้งาน", nextPath));
-  if (!stateCookie || !queryState || stateCookie !== queryState) {
+  if (!providerStateMatches(stateCookie, queryState, config.environment)) {
     const context = await securityEvent(req, "providerid_state_mismatch", "OAuth state ไม่ถูกต้อง");
     await notifyTelegramSafe({ category: "security", title: "ตรวจพบ Provider ID state ไม่ถูกต้อง", details: context });
     return done(loginUrl(req, "เซสชัน Provider ID ไม่ถูกต้องหรือหมดเวลา กรุณาลองใหม่", nextPath));
   }
-  if (!code) {
-    await securityEvent(req, "providerid_login_failed", `ไม่มี code (${req.nextUrl.searchParams.get("error") ?? "ผู้ใช้ยกเลิก"})`);
+  const callback = readProviderCallback(req.nextUrl.searchParams);
+  if (callback.kind === "denied") {
+    await securityEvent(req, "providerid_login_cancelled", `Health ID ตอบกลับ: ${callback.error}`);
+    return done(loginUrl(req, "ยกเลิกการยืนยันตัวตนกับ Health ID แล้ว", nextPath));
+  }
+  if (callback.kind === "failed") {
+    await securityEvent(req, "providerid_login_failed", "ไม่มี code หรือ code ผิดรูปแบบ");
     return done(loginUrl(req, "ไม่ได้รับรหัสยืนยันจาก Health ID กรุณาลองใหม่", nextPath));
   }
+  if ((await countRecentSecurityEventsByIp(readRequestIp(req.headers), FAILURE_EVENTS, FAILURE_WINDOW_MINUTES)) >= MAX_IP_FAILURES) {
+    await securityEvent(req, "providerid_rate_limited", `ล้มเหลวเกิน ${MAX_IP_FAILURES} ครั้งใน ${FAILURE_WINDOW_MINUTES} นาที`);
+    return done(loginUrl(req, `ลองเข้าสู่ระบบด้วย Provider ID หลายครั้งเกินไป กรุณารอ ${FAILURE_WINDOW_MINUTES} นาทีแล้วลองใหม่`, nextPath));
+  }
+  const code = callback.code;
 
   try {
     const identity = await exchangeProviderIdentity(config, code);

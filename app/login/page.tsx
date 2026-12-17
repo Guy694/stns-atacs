@@ -9,7 +9,7 @@ import { AppIcon } from "@/app/_components/ui/icon";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { APP_NAME, APP_SCOPE, APP_TAGLINE } from "@/lib/app-brand";
 import { getCurrentUser, getPendingRegistrationClaim } from "@/lib/auth";
-import { providerIdConfig } from "@/lib/provider-id";
+import { getProviderIdLoginConfig } from "@/lib/provider-id-status";
 import { withBasePath } from "@/lib/base-path";
 import { safeNextPath } from "@/lib/input-guards";
 import { getGoogleAuthStatus } from "@/lib/google-auth";
@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const isOfficerRegistration = readQueryValue(params.register) === "1";
   const thaiIdStatus = await getThaiIdStatus();
   const googleAuthStatus = getGoogleAuthStatus();
-  const providerIdEnabled = providerIdConfig().enabled;
+  const providerIdEnabled = (await getProviderIdLoginConfig()).enabled;
   const hasAltLogin = thaiIdStatus.enabled || googleAuthStatus.enabled || providerIdEnabled;
   // ยืนยัน Provider ID แล้วแต่ยังไม่ผูกบัญชี: ให้เลือกเข้าสู่ระบบด้วยวิธีเดิมเพื่อผูก หรือสมัครใหม่
   const claim = await getPendingRegistrationClaim();
@@ -384,14 +384,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 {showTestCredentials ? (
                   <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
                     <p className="font-semibold">บัญชีทดสอบ (สำหรับ Development)</p>
-                    <ul className="mt-2 space-y-1.5">
-                      <li>
-                        <span className="font-medium">Admin:</span> username <code className="rounded bg-white px-1.5 py-0.5">atacs_admin</code> / password <code className="rounded bg-white px-1.5 py-0.5">Admin@2026</code>
-                      </li>
-                      <li>
-                        <span className="font-medium">Officer:</span> username <code className="rounded bg-white px-1.5 py-0.5">nakharin</code> / password <code className="rounded bg-white px-1.5 py-0.5">Officer@2026</code>
-                      </li>
-                    </ul>
+                    <p className="mt-2">ใช้บัญชีจาก <code className="rounded bg-white px-1.5 py-0.5">database/seed_users.sql</code> ที่สร้างด้วย <code className="rounded bg-white px-1.5 py-0.5">node scripts/generate-seed-users.mjs</code> (รหัสผ่านสุ่ม อยู่ในคอมเมนต์ของไฟล์)</p>
                   </div>
                 ) : null}
 

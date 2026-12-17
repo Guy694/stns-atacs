@@ -78,3 +78,19 @@ export async function recordSecurityEvent(input: SecurityEventInput) {
     return { recorded: false, total: 0, suspicious: false };
   }
 }
+
+/** จำนวนเหตุการณ์ที่กำหนดจาก IP เดียวในช่วงเวลาล่าสุด (ใช้จำกัดการลองซ้ำ เช่น callback ของ Provider ID) */
+export async function countRecentSecurityEventsByIp(ipAddress: string | null | undefined, eventTypes: readonly string[], minutes: number) {
+  const ip = normalizeIp(ipAddress);
+  if (!ip || eventTypes.length === 0) return 0;
+  try {
+    const rows = await selectRows<CountRow>(
+      `SELECT COUNT(*) AS total FROM security_events
+       WHERE ip_address = ? AND event_type IN (?) AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
+      [ip, [...eventTypes], Math.max(1, Math.floor(minutes))]
+    );
+    return Number(rows[0]?.total ?? 0);
+  } catch {
+    return 0;
+  }
+}

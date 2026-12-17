@@ -28,10 +28,15 @@ import { reportProviderIdLink, type ProviderIdLinkResult } from "@/lib/provider-
 import { getPasswordLoginState } from "@/lib/password-login";
 import { passwordLoginAllowedFor } from "@/lib/password-login-policy";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { justReachedLock } from "@/lib/login-lockout";
 import { checkLoginLock, countRecentLoginFailures, loginLockMessage, loginLockPolicy, LOGIN_SUCCESS_EVENT } from "@/lib/login-throttle";
 import { canBypassMaintenance, isMaintenanceEnabled } from "@/lib/maintenance";
 import { safeNextPath } from "@/lib/input-guards";
+
+/** สมัครด้วยรหัสผ่านได้ไม่เกิน 5 ครั้ง/ชั่วโมง/IP */
+const REGISTRATION_LIMIT = 5;
+const REGISTRATION_WINDOW_MS = 60 * 60 * 1000;
 
 function toQuery(message: string) {
   return encodeURIComponent(message);
@@ -228,6 +233,13 @@ export async function registerFirstTimeAction(formData: FormData) {
 export async function registerOfficerWithPasswordAction(formData: FormData) {
   if ((await getPasswordLoginState()).mode !== "all") {
     redirect(`/login?error=${toQuery("การลงทะเบียนด้วย Username/Password ถูกปิดโดยผู้ดูแลระบบ กรุณาเข้าสู่ระบบด้วย ThaiD หรือ Google")}`);
+  }
+  // จำกัดการสมัครต่อ IP กันการยิงสร้างบัญชีรออนุมัติจำนวนมาก/การไล่เดาชื่อผู้ใช้ (แบบ stn-cold-chain)
+  const registrationIp = readRequestIp(await headers());
+  const gate = consumeRateLimit(`officer-register:${registrationIp}`, REGISTRATION_LIMIT, REGISTRATION_WINDOW_MS);
+  if (!gate.allowed) {
+    await recordLoginSecurityEvent("officer_registration_rate_limited", registrationIp || "(unknown)", `สมัครเกิน ${REGISTRATION_LIMIT} ครั้งใน 1 ชั่วโมง`);
+    redirect(`/login?register=1&error=${toQuery(`ส่งคำขอสมัครบ่อยเกินไป กรุณารอ ${Math.ceil(gate.retryAfterSeconds / 60)} นาทีแล้วลองใหม่`)}`);
   }
   const firstName = normalizeDisplayName(String(formData.get("firstName") ?? ""));
   const lastName = normalizeDisplayName(String(formData.get("lastName") ?? ""));

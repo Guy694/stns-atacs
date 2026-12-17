@@ -48,3 +48,13 @@ export function validatePasswordLoginModeChange(
   }
   return null;
 }
+
+/**
+ * ยกเลิกการผูก Provider ID ได้เมื่อบัญชียังมีทางเข้าระบบอื่นที่ใช้ได้จริง
+ * (รหัสผ่านที่โหมดปัจจุบันอนุญาตสำหรับบทบาทนั้น หรือ ThaiD/Google ที่ผูกไว้) — กันผู้ใช้ล็อกตัวเองออก
+ */
+export function canUnlinkProviderId(input: { passwordMode: PasswordLoginMode; role: string; hasPassword: boolean; otherExternalLogin: boolean }): string | null {
+  const passwordUsable = input.hasPassword && passwordLoginAllowedFor(input.passwordMode, input.role);
+  if (passwordUsable || input.otherExternalLogin) return null;
+  return "ยกเลิกไม่ได้ เพราะบัญชีนี้ไม่มีวิธีเข้าสู่ระบบอื่นที่ใช้ได้ (ตั้งรหัสผ่านหรือผูก ThaiD/Google ก่อน)";
+}
