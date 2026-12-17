@@ -400,9 +400,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                     {providerIdEnabled ? (
                       <a
                         href={withBasePath(`/api/auth/provider-id/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
-                        className="flex items-center justify-center gap-2 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white py-3 text-sm font-bold text-[var(--accent-strong)] transition-colors duration-200 hover:bg-[var(--primary-soft)]"
+                        aria-label="เข้าสู่ระบบด้วย Provider ID"
+                        title="เข้าสู่ระบบด้วย Provider ID"
+                        style={{ backgroundImage: `url(${withBasePath("/provider-id-logo.webp")})` }}
+                        className="block h-14 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white bg-contain bg-center bg-no-repeat transition-[background-color,box-shadow] duration-200 hover:bg-[var(--primary-soft)] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                       >
-                        <AppIcon name="shield" className="h-5 w-5 text-[#16a34a]" /> เข้าสู่ระบบด้วย Provider ID
+                        <span className="sr-only">เข้าสู่ระบบด้วย Provider ID</span>
                       </a>
                     ) : null}
 
