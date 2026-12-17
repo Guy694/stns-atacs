@@ -72,7 +72,8 @@ NEXT_PUBLIC_BASE_PATH=/stns-atacs npm run start -- --hostname 127.0.0.1 --port 3
 1. เพิ่มไฟล์ `database/add_<ชื่อ>.sql` ที่รันซ้ำได้ (ตรวจด้วย `information_schema` ก่อน ALTER)
 2. อัปเดต `database/schema-requirements.json` (ใช้โดย `scripts/check-database.mjs` และ health check)
 3. สร้าง `database/schema.sql` ใหม่จากฐานข้อมูลบนเครื่องที่รัน migration แล้ว:
-   `mysqldump --no-data --skip-comments --skip-add-drop-table stn_atacs | sed -E 's/ AUTO_INCREMENT=[0-9]+//'`
+   `mysqldump --default-character-set=utf8mb4 --no-data --skip-comments --skip-add-drop-table stn_atacs | sed -E 's/ AUTO_INCREMENT=[0-9]+//' > /tmp/schema.sql`
+   ตรวจว่ามี `CREATE TABLE` ครบและคอมเมนต์ภาษาไทยไม่เพี้ยน (`grep -c 'à¸'` ต้องได้ 0) ก่อนนำไปแทน `database/schema.sql` และรัน migration ด้วย `mysql --default-character-set=utf8mb4` เสมอ
 4. ตอน deploy ให้ backup ฐานข้อมูลก่อน แล้วรัน migration ก่อน build
 
 ## 6. Deploy (ภาพรวม)
@@ -95,6 +96,7 @@ production รันเป็น container `stn-atacs-app` ใน compose projec
 - ThaiD: callback URL ไม่ตรง ต้องแก้ใน DOPA RP Management
 - ครุภัณฑ์เดิมทั้งหมดยังไม่ได้ระบุ "ประเภทการนำเข้าข้อมูลเงิน" (Interface / Non-Interface) ตอนแก้ไขรายการเดิม ระบบจะบังคับให้เลือกก่อนบันทึก
 - ยังไม่ได้รัน `database/reclassify_unknown_agent_events.sql` บน production
+- Provider ID มีสวิตช์เปิด/ปิดที่ ตั้งค่าระบบ → การเข้าสู่ระบบ และหน้า ความปลอดภัยระบบ มีรายการตรวจการตั้งค่าเซิร์ฟเวอร์
 - การ์ดย่อยจาก code review รอบก่อน (N1/N2/N5/N7–N10, MAN5, M3–M6) ยังไม่ได้ทำ
 
 ## 8. แผนที่โค้ดส่วนสำคัญ
