@@ -1,12 +1,11 @@
 "use client";
 
-import { useActionState, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useId, useMemo, useRef, useState, useTransition } from "react";
 
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { StatusBadge, activeTone } from "@/app/_components/ui/status-badge";
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { AppIcon } from "@/app/_components/ui/icon";
-import { useTableState } from "@/app/_components/ui/use-table-state";
 import { EmptyState } from "@/app/(main)/admin/_components/page-hero";
 import { createDeviceTypeAction, toggleDeviceTypeActiveAction, updateDeviceTypeAction } from "../actions";
 import type { DeviceTypeRow } from "@/lib/device-types";
@@ -86,81 +85,84 @@ function DeviceTypeModal({
   );
 }
 
-function DeviceTypeItem({ item, seq }: { item: DeviceTypeRow; seq: number }) {
+function DeviceTypeActions({ item }: { item: DeviceTypeRow }) {
   const [editOpen, setEditOpen] = useState(false);
   const [togglePending, startToggle] = useTransition();
 
   return (
     <>
-      <tr className="border-b border-black/5">
-        <td className="px-4 py-3 text-right tabular-nums text-[var(--muted)]">{seq.toLocaleString("th-TH")}</td>
-        <td className="px-4 py-3">
-          <p className="text-sm font-medium">{item.name}</p>
-        </td>
-        <td className="px-4 py-3">
-          <StatusBadge tone={item.category === "Hardware" ? "info" : "primary"}>
-            {item.category}
-          </StatusBadge>
-        </td>
-        <td className="px-4 py-3">
-          <StatusBadge tone={activeTone(!!item.is_active)}>
-            {item.is_active ? "ใช้งาน" : "ปิด"}
-          </StatusBadge>
-        </td>
-        <td className="px-4 py-3 text-right">
-          <div className="inline-flex gap-2">
-            <ActionIconButton icon="pencil" tone="primary" label={`แก้ไข ${item.name}`} onClick={() => setEditOpen(true)} />
-            <ActionIconButton
-              icon={item.is_active ? "power-off" : "power-on"}
-              tone={item.is_active ? "danger" : "primary"}
-              label={item.is_active ? `ปิดใช้งาน ${item.name}` : `เปิดใช้งาน ${item.name}`}
-              aria-busy={togglePending}
-              disabled={togglePending}
-              onClick={() => startToggle(() => toggleDeviceTypeActiveAction(item.id, !item.is_active))}
-            />
-          </div>
-        </td>
-      </tr>
+      <div className="inline-flex gap-2">
+        <ActionIconButton icon="pencil" tone="primary" label={`แก้ไข ${item.name}`} onClick={() => setEditOpen(true)} />
+        <ActionIconButton
+          icon={item.is_active ? "power-off" : "power-on"}
+          tone={item.is_active ? "danger" : "primary"}
+          label={item.is_active ? `ปิดใช้งาน ${item.name}` : `เปิดใช้งาน ${item.name}`}
+          aria-busy={togglePending}
+          disabled={togglePending}
+          onClick={() => startToggle(() => toggleDeviceTypeActiveAction(item.id, !item.is_active))}
+        />
+      </div>
       {editOpen && <DeviceTypeModal mode="edit" item={item} onClose={() => setEditOpen(false)} />}
     </>
   );
 }
 
-const deviceTypeAccessors: Record<string, (item: DeviceTypeRow) => unknown> = {
-  name: (item) => item.name,
-  category: (item) => item.category,
-  status: (item) => (item.is_active ? 0 : 1),
-};
+const COLUMNS: DataTableColumn[] = [
+  { id: "name", header: "ชื่อประเภท", className: "font-medium" },
+  { id: "category", header: "หมวด" },
+  { id: "status", header: "สถานะ" },
+  { id: "action", header: "จัดการ", align: "right", sortable: false },
+];
 
 function DeviceTypeTable({ label, data }: { label: string; data: DeviceTypeRow[] }) {
-  const t = useTableState(data, deviceTypeAccessors);
+  const rows = useMemo<DataTableRow[]>(
+    () =>
+      data.map((item) => {
+        const statusLabel = item.is_active ? "ใช้งาน" : "ปิด";
+        const categoryBadge = <StatusBadge tone={item.category === "Hardware" ? "info" : "primary"}>{item.category}</StatusBadge>;
+        const statusBadge = <StatusBadge tone={activeTone(!!item.is_active)}>{statusLabel}</StatusBadge>;
+        return {
+          id: item.id,
+          search: `${item.name} ${item.category}`,
+          filter: { status: statusLabel },
+          sort: { name: item.name, category: item.category, status: item.is_active ? 0 : 1 },
+          csv: [item.name, item.category, statusLabel],
+          cells: { name: item.name, category: categoryBadge, status: statusBadge, action: <DeviceTypeActions item={item} /> },
+          card: (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold leading-snug">{item.name}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">{categoryBadge}{statusBadge}</div>
+              </div>
+              <DeviceTypeActions item={item} />
+            </div>
+          ),
+        };
+      }),
+    [data]
+  );
 
   return (
-    <div className="glass-panel overflow-hidden rounded-2xl">
-      <div className="border-b border-black/6 px-4 py-2.5">
-        <h2 className="text-xs font-semibold text-[var(--muted)]">{label}</h2>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-black/6 text-xs text-[var(--muted)]">
-              <th className="w-14 px-4 py-2.5 text-right font-medium">ลำดับ</th>
-              <SortableTh label="ชื่อประเภท" sortKey="name" sort={t.sort} onSort={t.onSort} />
-              <SortableTh label="หมวด" sortKey="category" sort={t.sort} onSort={t.onSort} />
-              <SortableTh label="สถานะ" sortKey="status" sort={t.sort} onSort={t.onSort} />
-              <th className="px-4 py-2.5 text-right font-medium">จัดการ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {t.rows.map((item, rowIndex) => <DeviceTypeItem key={item.id} item={item} seq={t.start + rowIndex} />)}
-            {data.length === 0 && (
-              <tr><td colSpan={5} className="p-0"><EmptyState icon="layers" image="it-storage" title="ยังไม่มีประเภทอุปกรณ์ในหมวดนี้" className="py-8" /></td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <TablePagination {...t} onPage={t.onPage} label={`แบ่งหน้า${label}`} className="border-t border-black/6" />
-    </div>
+    <section className="space-y-2">
+      <h2 className="px-1 text-xs font-semibold text-[var(--muted)]">{label}</h2>
+      {data.length === 0 ? (
+        <div className="glass-panel overflow-hidden rounded-2xl">
+          <EmptyState icon="layers" image="it-storage" title="ยังไม่มีประเภทอุปกรณ์ในหมวดนี้" className="py-8" />
+        </div>
+      ) : (
+        <DataTable
+          caption={`ประเภทอุปกรณ์ ${label}`}
+          columns={COLUMNS}
+          rows={rows}
+          numbered
+          searchPlaceholder="ค้นหาชื่อประเภท"
+          filters={[{ id: "status", label: "สถานะ" }]}
+          csvName={`ประเภทอุปกรณ์-${data[0]?.category ?? "ATACS"}`}
+          csvHeaders={["ชื่อประเภท", "หมวด", "สถานะ"]}
+          emptyText="ไม่พบประเภทอุปกรณ์ตามเงื่อนไข"
+        />
+      )}
+    </section>
   );
 }
 

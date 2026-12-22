@@ -14,12 +14,20 @@ import { listFacilityWorkGroups } from "@/lib/facility-work-groups";
 import { getFacilityScopeId } from "@/lib/facility-scope";
 import { canManageAsset, canMutateAssets } from "@/lib/permissions";
 import { hasPermission } from "@/lib/role-permissions";
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
-import { pageHref, paginate, readPage, readSort, sortHref, sortRows } from "@/lib/table-sort";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { TransferForm } from "./_components/transfer-form";
 
 // listTransfers clamps its limit to 1,000 rows, so that is the effective cap.
 const LIST_CAP = 1000;
+
+const COLUMNS: DataTableColumn[] = [
+  { id: "date", header: "วันที่", firstDesc: true, className: "whitespace-nowrap" },
+  { id: "asset", header: "ทรัพย์สิน" },
+  { id: "from", header: "จาก" },
+  { id: "to", header: "ไป" },
+  { id: "by", header: "ผู้บันทึก" },
+];
+const CSV_HEADERS = ["วันที่", "ทรัพย์สิน", "เลขทะเบียน", "จาก", "ไป", "ผู้บันทึก"];
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -114,18 +122,38 @@ export default async function TransferPage({ searchParams }: Props) {
     q ? listAssets({ search: q, facilityId: facilityScopeId }) : Promise.resolve([]),
     listTransfers({ facilityIds: facilityScopeId ? [facilityScopeId] : undefined, limit: LIST_CAP }),
   ]);
-  const sort = readSort(params, ["date", "asset", "from", "to", "by"]);
-  const sorted = sortRows(recent.rows, sort, {
-    date: (row) => row.transferDate,
-    asset: (row) => row.assetName,
-    from: (row) => row.fromFacilityName,
-    to: (row) => row.toFacilityName,
-    by: (row) => row.transferredBy,
+  const transferRows: DataTableRow[] = recent.rows.map((row) => {
+    const from = `${row.fromFacilityName}${row.fromLocationDetail ? ` · ${row.fromLocationDetail}` : ""}`;
+    const to = `${row.toFacilityName}${row.toLocationDetail ? ` · ${row.toLocationDetail}` : ""}`;
+    const assetLink = <Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link>;
+    return {
+      id: row.id,
+      search: `${row.assetName} ${row.assetRegistrationNo} ${from} ${to} ${row.transferredBy}`,
+      filter: { from: row.fromFacilityName, to: row.toFacilityName },
+      sort: { date: row.transferDate, asset: row.assetName, from: row.fromFacilityName, to: row.toFacilityName, by: row.transferredBy },
+      csv: [formatThaiDate(row.transferDate), row.assetName, row.assetRegistrationNo, from, to, row.transferredBy],
+      cells: {
+        date: <span className="text-xs text-[var(--muted)]">{formatThaiDate(row.transferDate)}</span>,
+        asset: <>{assetLink}<p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo}</p></>,
+        from: <span className="text-xs">{from}</span>,
+        to: <span className="text-xs">{to}</span>,
+        by: <span className="text-xs text-[var(--muted)]">{row.transferredBy}</span>,
+      },
+      card: (
+        <div className="space-y-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {assetLink}
+              <p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo}</p>
+            </div>
+            <span className="shrink-0 text-xs text-[var(--muted)]">{formatThaiDate(row.transferDate)}</span>
+          </div>
+          <p className="text-xs">{from} <AppIcon name="arrow-right" className="inline h-3.5 w-3.5 text-[var(--muted)]" /> {to}</p>
+          <p className="text-xs text-[var(--muted)]">ผู้บันทึก {row.transferredBy}</p>
+        </div>
+      ),
+    };
   });
-  const paged = paginate(sorted, readPage(params));
-  const th = (key: string, label: string, align: "left" | "right" | "center" = "left") => (
-    <SortableTh key={key} label={label} sortKey={key} sort={sort} align={align} href={sortHref("/transfer", params, key, sort)} />
-  );
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
@@ -203,55 +231,37 @@ export default async function TransferPage({ searchParams }: Props) {
         </div>
       )}
 
-      <section className="glass-panel overflow-hidden rounded-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/6 px-5 py-3">
-          <h2 className="font-semibold">ประวัติการโอนย้ายล่าสุด</h2>
+      <section aria-labelledby="transfer-history-heading" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h2 id="transfer-history-heading" className="font-semibold">ประวัติการโอนย้ายล่าสุด</h2>
           <Link href="/reports?view=transfers" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">ดูรายงานทั้งหมด <AppIcon name="arrow-right" className="h-3.5 w-3.5" /></Link>
         </div>
         {!recent.schemaReady ? (
-          <p className="px-5 py-6 text-sm text-amber-700">ยังไม่ได้เปิดใช้ประวัติการโอนย้าย (ต้องรัน database/add_asset_lifecycle.sql)</p>
+          <p className="glass-panel rounded-2xl px-5 py-6 text-sm text-amber-700">ยังไม่ได้เปิดใช้ประวัติการโอนย้าย (ต้องรัน database/add_asset_lifecycle.sql)</p>
         ) : recent.rows.length === 0 ? (
-          <div className="relative isolate overflow-hidden px-5 py-10 text-center text-sm text-[var(--muted)]">
+          <div className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-10 text-center text-sm text-[var(--muted)]">
             <PhotoBackdrop image="office-desk" fade="bottom" />
             <AppIcon name="history" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
             <p>ยังไม่มีการโอนย้าย</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="bg-slate-50/60 text-xs text-[var(--muted)]">
-                <tr>
-                  <th className="px-4 py-2.5 w-14 text-right font-medium">ลำดับ</th>
-                  {th("date", "วันที่")}
-                  {th("asset", "ทรัพย์สิน")}
-                  {th("from", "จาก")}
-                  {th("to", "ไป")}
-                  {th("by", "ผู้บันทึก")}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/4">
-                {paged.rows.map((row, rowIndex) => (
-                  <tr key={row.id}>
-                    <td className="px-4 py-2.5 text-xs text-right tabular-nums text-[var(--muted)]">{(paged.start + rowIndex).toLocaleString("th-TH")}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-xs text-[var(--muted)]">{formatThaiDate(row.transferDate)}</td>
-                    <td className="px-4 py-2.5">
-                      <Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link>
-                      <p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo}</p>
-                    </td>
-                    <td className="px-4 py-2.5 text-xs">{row.fromFacilityName}{row.fromLocationDetail ? ` · ${row.fromLocationDetail}` : ""}</td>
-                    <td className="px-4 py-2.5 text-xs">{row.toFacilityName}{row.toLocationDetail ? ` · ${row.toLocationDetail}` : ""}</td>
-                    <td className="px-4 py-2.5 text-xs text-[var(--muted)]">{row.transferredBy}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {recent.schemaReady && (
-          <TablePagination {...paged} hrefFor={(page) => pageHref("/transfer", params, page)} label="แบ่งหน้าประวัติการโอนย้าย" className="border-t border-black/6" />
+          <DataTable
+            caption="ประวัติการโอนย้ายล่าสุด"
+            columns={COLUMNS}
+            rows={transferRows}
+            numbered
+            searchPlaceholder="ค้นหาทรัพย์สิน เลขทะเบียน หน่วยงาน หรือผู้บันทึก"
+            filters={[
+              { id: "from", label: "จากหน่วยงาน", searchable: true },
+              { id: "to", label: "ไปหน่วยงาน", searchable: true },
+            ]}
+            csvName="ประวัติการโอนย้าย-ATACS"
+            csvHeaders={CSV_HEADERS}
+            emptyText="ไม่พบการโอนย้ายที่ตรงกับเงื่อนไข"
+          />
         )}
         {recent.rows.length >= LIST_CAP && (
-          <p className="border-t border-black/6 px-4 py-2 text-xs text-amber-700">แสดง {LIST_CAP.toLocaleString("th-TH")} รายการล่าสุด ดูรายการที่เก่ากว่านี้ได้ในรายงานการโอนย้าย</p>
+          <p className="px-1 text-xs text-amber-700">แสดง {LIST_CAP.toLocaleString("th-TH")} รายการล่าสุด ดูรายการที่เก่ากว่านี้ได้ในรายงานการโอนย้าย</p>
         )}
       </section>
     </div>

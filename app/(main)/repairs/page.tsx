@@ -20,8 +20,7 @@ import {
 } from "@/lib/repair-options";
 import { hasPermission } from "@/lib/role-permissions";
 import { todayBangkok } from "@/lib/local-date";
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
-import { pageHref, paginate, readPage, readSort, sortHref, sortRows } from "@/lib/table-sort";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 
 const LIST_CAP = 2000;
 const PRIORITY_RANK: Record<string, number> = { Urgent: 0, High: 1, Normal: 2, Low: 3 };
@@ -29,6 +28,17 @@ const PRIORITY_RANK: Record<string, number> = { Urgent: 0, High: 1, Normal: 2, L
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const readParam = (p: Record<string, string | string[] | undefined>, key: string) => (Array.isArray(p[key]) ? p[key]?.[0] : p[key]) ?? "";
 const baht = (value: number) => value.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const COLUMNS: DataTableColumn[] = [
+  { id: "reported", header: "งาน / วันที่แจ้ง", firstDesc: true },
+  { id: "asset", header: "ทรัพย์สิน" },
+  { id: "problem", header: "ปัญหา", className: "max-w-xs" },
+  { id: "priority", header: "ความเร่งด่วน", align: "center" },
+  { id: "status", header: "สถานะ", align: "center" },
+  { id: "assignee", header: "ผู้รับผิดชอบ" },
+  { id: "cost", header: "ค่าใช้จ่าย", align: "right", firstDesc: true },
+];
+const CSV_HEADERS = ["เลขที่งาน", "วันที่แจ้ง", "ทรัพย์สิน", "เลขทะเบียน", "หน่วยงาน", "ปัญหา", "ความเร่งด่วน", "สถานะ", "ผู้รับผิดชอบ", "ค่าใช้จ่าย (บาท)"];
 
 export default async function RepairsPage({ searchParams }: Props) {
   const user = await getCurrentUser();
@@ -50,21 +60,53 @@ export default async function RepairsPage({ searchParams }: Props) {
     summarizeRepairs({ facilityIds: scopeIds, dateFrom: range.start, dateTo: range.end }),
   ]);
 
-  const sort = readSort(params, ["id", "reported", "asset", "problem", "priority", "status", "assignee", "cost"]);
-  const sorted = sortRows(list.rows, sort, {
-    id: (r) => r.id,
-    reported: (r) => r.reportedAt,
-    asset: (r) => r.assetName,
-    problem: (r) => r.problem,
-    priority: (r) => PRIORITY_RANK[r.priority] ?? 9,
-    status: (r) => (REPAIR_STATUSES as readonly string[]).indexOf(r.status),
-    assignee: (r) => r.assignedTo || r.vendorName,
-    cost: (r) => r.cost,
+  const rows: DataTableRow[] = list.rows.map((row) => {
+    const assignee = row.assignedTo || row.vendorName || "-";
+    const priorityLabel = REPAIR_PRIORITY_LABELS[row.priority];
+    const statusLabel = REPAIR_STATUS_LABELS[row.status];
+    const priorityBadge = <StatusBadge tone={REPAIR_PRIORITY_TONES[row.priority]}>{priorityLabel}</StatusBadge>;
+    const statusBadge = <StatusBadge tone={REPAIR_STATUS_TONES[row.status]}>{statusLabel}</StatusBadge>;
+    const jobLink = <Link href={`/repairs/${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link>;
+    const assetLink = <Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link>;
+    return {
+      id: row.id,
+      className: "align-top",
+      search: `#${row.id} ${row.assetName} ${row.assetRegistrationNo} ${row.facilityName} ${row.problem} ${row.assignedTo} ${row.vendorName}`,
+      filter: { status: statusLabel, priority: priorityLabel, facility: row.facilityName },
+      sort: {
+        reported: row.reportedAt,
+        asset: row.assetName,
+        problem: row.problem,
+        priority: PRIORITY_RANK[row.priority] ?? 9,
+        status: (REPAIR_STATUSES as readonly string[]).indexOf(row.status),
+        assignee: row.assignedTo || row.vendorName || null,
+        cost: row.cost,
+      },
+      csv: [row.id, formatThaiDate(row.reportedAt), row.assetName, row.assetRegistrationNo, row.facilityName, row.problem, priorityLabel, statusLabel, assignee, row.cost === null ? "" : row.cost],
+      cells: {
+        reported: <>{jobLink}<p className="text-xs text-[var(--muted)]">{formatThaiDate(row.reportedAt)}</p></>,
+        asset: <>{assetLink}<p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p></>,
+        problem: <p className="line-clamp-2 text-xs text-[var(--muted)]">{row.problem}</p>,
+        priority: priorityBadge,
+        status: statusBadge,
+        assignee: <span className="text-xs">{assignee}</span>,
+        cost: <span className="text-xs">{row.cost === null ? "-" : baht(row.cost)}</span>,
+      },
+      card: (
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {assetLink}
+              <p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">{statusBadge}{priorityBadge}</div>
+          </div>
+          <p className="line-clamp-2 text-xs text-[var(--muted)]">{row.problem}</p>
+          <p className="text-xs text-[var(--muted)]">{jobLink} · แจ้ง {formatThaiDate(row.reportedAt)} · {assignee}{row.cost === null ? "" : ` · ${baht(row.cost)} บาท`}</p>
+        </div>
+      ),
+    };
   });
-  const paged = paginate(sorted, readPage(params));
-  const th = (key: string, label: string, align: "left" | "right" | "center" = "left") => (
-    <SortableTh key={key} label={label} sortKey={key} sort={sort} align={align} href={sortHref("/repairs", params, key, sort)} />
-  );
 
   const tabs = [
     { key: "open", label: "งานค้าง" },
@@ -144,50 +186,34 @@ export default async function RepairsPage({ searchParams }: Props) {
             ))}
           </nav>
 
-          <section className="glass-panel overflow-hidden rounded-2xl">
-            {list.rows.length === 0 ? (
-              <div className="relative isolate overflow-hidden p-10 text-center text-sm text-[var(--muted)]">
-                <PhotoBackdrop image="it-storage" fade="bottom" />
-                <AppIcon name="wrench" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-                <p>ไม่มีงานซ่อมในสถานะนี้</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-sm">
-                  <thead className="bg-slate-50/60 text-xs text-[var(--muted)]">
-                    <tr>
-                      <th className="px-4 py-2.5 w-14 text-right font-medium">ลำดับ</th>
-                      {th("reported", "งาน / วันที่แจ้ง")}
-                      {th("asset", "ทรัพย์สิน")}
-                      {th("problem", "ปัญหา")}
-                      {th("priority", "ความเร่งด่วน", "center")}
-                      {th("status", "สถานะ", "center")}
-                      {th("assignee", "ผู้รับผิดชอบ")}
-                      {th("cost", "ค่าใช้จ่าย", "right")}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-black/4">
-                    {paged.rows.map((row, rowIndex) => (
-                      <tr key={row.id} className="align-top hover:bg-white/50">
-                        <td className="px-4 py-3 text-right tabular-nums text-[var(--muted)]">{(paged.start + rowIndex).toLocaleString("th-TH")}</td>
-                        <td className="px-4 py-3"><Link href={`/repairs/${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link><p className="text-xs text-[var(--muted)]">{formatThaiDate(row.reportedAt)}</p></td>
-                        <td className="px-4 py-3"><Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link><p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p></td>
-                        <td className="max-w-xs px-4 py-3 text-xs text-[var(--muted)]"><p className="line-clamp-2">{row.problem}</p></td>
-                        <td className="px-4 py-3 text-center"><StatusBadge tone={REPAIR_PRIORITY_TONES[row.priority]}>{REPAIR_PRIORITY_LABELS[row.priority]}</StatusBadge></td>
-                        <td className="px-4 py-3 text-center"><StatusBadge tone={REPAIR_STATUS_TONES[row.status]}>{REPAIR_STATUS_LABELS[row.status]}</StatusBadge></td>
-                        <td className="px-4 py-3 text-xs">{row.assignedTo || row.vendorName || "-"}</td>
-                        <td className="px-4 py-3 text-right text-xs tabular-nums">{row.cost === null ? "-" : baht(row.cost)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <TablePagination {...paged} hrefFor={(page) => pageHref("/repairs", params, page)} label="แบ่งหน้างานซ่อม" className="border-t border-black/6" />
-            {list.rows.length >= LIST_CAP && (
-              <p className="border-t border-black/6 px-4 py-2 text-xs text-amber-700">แสดง {LIST_CAP.toLocaleString("th-TH")} รายการล่าสุด กรุณาเลือกสถานะเพื่อจำกัดรายการ</p>
-            )}
-          </section>
+          {list.rows.length === 0 ? (
+            <section className="glass-panel relative isolate overflow-hidden rounded-2xl p-10 text-center text-sm text-[var(--muted)]">
+              <PhotoBackdrop image="it-storage" fade="bottom" />
+              <AppIcon name="wrench" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
+              <p>ไม่มีงานซ่อมในสถานะนี้</p>
+            </section>
+          ) : (
+            <section aria-label="รายการงานซ่อม" className="flex flex-col gap-2">
+              <DataTable
+                caption="รายการงานซ่อมบำรุง"
+                columns={COLUMNS}
+                rows={rows}
+                numbered
+                searchPlaceholder="ค้นหาเลขที่งาน ทรัพย์สิน เลขทะเบียน หน่วยงาน ปัญหา หรือผู้รับผิดชอบ"
+                filters={[
+                  { id: "status", label: "สถานะ" },
+                  { id: "priority", label: "ความเร่งด่วน" },
+                  { id: "facility", label: "หน่วยงาน", searchable: true },
+                ]}
+                csvName="งานซ่อมบำรุง-ATACS"
+                csvHeaders={CSV_HEADERS}
+                emptyText="ไม่พบงานซ่อมที่ตรงกับเงื่อนไข"
+              />
+              {list.rows.length >= LIST_CAP && (
+                <p className="px-1 text-xs text-amber-700">แสดง {LIST_CAP.toLocaleString("th-TH")} รายการล่าสุด กรุณาเลือกสถานะเพื่อจำกัดรายการ</p>
+              )}
+            </section>
+          )}
         </>
       )}
     </div>

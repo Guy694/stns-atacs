@@ -5,9 +5,8 @@ import { useTransition } from "react";
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { confirmAction } from "@/app/_components/ui/confirm";
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { toast } from "@/app/_components/ui/toast";
-import { useTableState } from "@/app/_components/ui/use-table-state";
 import { revokeAgentEnrollmentAction, revokeInstallCommand } from "@/app/(main)/admin/settings/agent/actions";
 import { formatThaiDateTime } from "@/lib/date-format";
 
@@ -35,14 +34,16 @@ export type LegacyEnrollmentRow = {
 
 const th = "px-4 py-2.5 font-medium whitespace-nowrap";
 
+const SCOPE_COLUMNS: DataTableColumn[] = [
+  { id: "facility", header: "หน่วยงาน / กลุ่มงาน" },
+  { id: "devices", header: "เครื่องที่ลงทะเบียน", align: "right", firstDesc: true },
+  { id: "lastUsed", header: "ใช้ล่าสุด", firstDesc: true, className: "whitespace-nowrap text-[var(--muted)]" },
+  { id: "created", header: "เปิดเมื่อ", firstDesc: true, className: "whitespace-nowrap text-[var(--muted)]" },
+  { id: "action", header: <span className="sr-only">การจัดการ</span>, label: "การจัดการ", align: "right", sortable: false, className: "w-16" },
+];
+
 export function InstallScopeList({ scopes, legacy, nowMs }: { scopes: InstallScopeRow[]; legacy: LegacyEnrollmentRow[]; nowMs: number }) {
   const [pending, startTransition] = useTransition();
-  const table = useTableState(scopes, {
-    facility: (row) => row.facilityName,
-    devices: (row) => row.deviceCount,
-    lastUsed: (row) => row.lastUsedAt ?? "",
-    created: (row) => row.createdAt,
-  }, { initialSort: { key: "facility", dir: "asc" }, pageSize: 10 });
 
   async function revokeScope(row: InstallScopeRow) {
     const label = row.workGroupName ? `${row.facilityName} · ${row.workGroupName}` : row.facilityName;
@@ -84,6 +85,43 @@ export function InstallScopeList({ scopes, legacy, nowMs }: { scopes: InstallSco
     });
   }
 
+  const scopeRows: DataTableRow[] = scopes.map((row) => {
+    const lastUsed = row.lastUsedAt ? formatRelativeThai(row.lastUsedAt, nowMs) : "ยังไม่ถูกใช้";
+    const created = formatThaiDateTime(row.createdAt);
+    const revoke = <ActionIconButton icon="power-off" tone="danger" label="ยกเลิกรหัสติดตั้ง" disabled={pending} onClick={() => revokeScope(row)} />;
+    return {
+      id: row.key,
+      search: `${row.facilityName} ${row.workGroupName ?? ""}`,
+      filter: { facility: row.facilityName, used: row.lastUsedAt ? "เคยใช้แล้ว" : "ยังไม่ถูกใช้" },
+      sort: { facility: row.facilityName, devices: row.deviceCount, lastUsed: row.lastUsedAt, created: row.createdAt },
+      csv: [row.facilityName, row.workGroupName ?? "", row.deviceCount, row.lastUsedAt ? formatThaiDateTime(row.lastUsedAt) : "ยังไม่ถูกใช้", created],
+      cells: {
+        facility: (
+          <>
+            <p className="font-medium">{row.facilityName}</p>
+            {row.workGroupName ? <p className="text-xs text-[var(--muted)]">{row.workGroupName}</p> : null}
+          </>
+        ),
+        devices: row.deviceCount.toLocaleString("th-TH"),
+        lastUsed: <span title={row.lastUsedAt ? formatThaiDateTime(row.lastUsedAt) : undefined}>{lastUsed}</span>,
+        created,
+        action: revoke,
+      },
+      card: (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-medium">{row.facilityName}</p>
+            {row.workGroupName ? <p className="text-xs text-[var(--muted)]">{row.workGroupName}</p> : null}
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {row.deviceCount.toLocaleString("th-TH")} เครื่อง · ใช้ล่าสุด {lastUsed} · เปิดเมื่อ {created}
+            </p>
+          </div>
+          {revoke}
+        </div>
+      ),
+    };
+  });
+
   return (
     <div className="min-w-0">
       {scopes.length === 0 ? (
@@ -91,40 +129,22 @@ export function InstallScopeList({ scopes, legacy, nowMs }: { scopes: InstallSco
           ยังไม่มีหน่วยงานที่เปิดให้ติดตั้ง — เมื่อคัดลอกคำสั่งติดตั้งครั้งแรก หน่วยงานนั้นจะแสดงที่นี่
         </p>
       ) : (
-        <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--primary-soft)]/40 text-xs text-[var(--muted)]">
-                  <SortableTh label="หน่วยงาน / กลุ่มงาน" sortKey="facility" sort={table.sort} onSort={table.onSort} className={th} />
-                  <SortableTh label="เครื่องที่ลงทะเบียน" sortKey="devices" sort={table.sort} onSort={table.onSort} align="right" className={th} />
-                  <SortableTh label="ใช้ล่าสุด" sortKey="lastUsed" sort={table.sort} onSort={table.onSort} className={th} />
-                  <SortableTh label="เปิดเมื่อ" sortKey="created" sort={table.sort} onSort={table.onSort} className={th} />
-                  <th className={`${th} w-16 text-right`}><span className="sr-only">การจัดการ</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {table.rows.map((row) => (
-                  <tr key={row.key}>
-                    <td className="px-4 py-2">
-                      <p className="font-medium">{row.facilityName}</p>
-                      {row.workGroupName ? <p className="text-xs text-[var(--muted)]">{row.workGroupName}</p> : null}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{row.deviceCount.toLocaleString("th-TH")}</td>
-                    <td className="whitespace-nowrap px-4 py-2 text-[var(--muted)]" title={row.lastUsedAt ? formatThaiDateTime(row.lastUsedAt) : undefined}>
-                      {row.lastUsedAt ? formatRelativeThai(row.lastUsedAt, nowMs) : "ยังไม่ถูกใช้"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-[var(--muted)]">{formatThaiDateTime(row.createdAt)}</td>
-                    <td className="px-4 py-1.5 text-right">
-                      <ActionIconButton icon="power-off" tone="danger" label="ยกเลิกรหัสติดตั้ง" disabled={pending} onClick={() => revokeScope(row)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <TablePagination {...table} onPage={table.onPage} label="แบ่งหน้ารายการหน่วยงานที่เปิดให้ติดตั้ง" className="border-t border-[var(--line)]" />
-        </>
+        <DataTable
+          caption="หน่วยงานที่เปิดให้ติดตั้ง Agent"
+          columns={SCOPE_COLUMNS}
+          rows={scopeRows}
+          bare
+          searchPlaceholder="ค้นหาหน่วยงาน หรือกลุ่มงาน"
+          filters={[
+            { id: "facility", label: "หน่วยงาน", searchable: true },
+            { id: "used", label: "การใช้งานรหัส" },
+          ]}
+          initialSort={{ key: "facility", dir: "asc" }}
+          pageSize={10}
+          csvName="หน่วยงานที่เปิดให้ติดตั้ง-Agent"
+          csvHeaders={["หน่วยงาน", "กลุ่มงาน", "เครื่องที่ลงทะเบียน", "ใช้ล่าสุด", "เปิดเมื่อ"]}
+          emptyText="ไม่พบหน่วยงานที่ตรงกับตัวกรอง"
+        />
       )}
 
       {legacy.length > 0 ? (

@@ -153,7 +153,7 @@ export function AgentDeviceLifecycleCell({ device, canManage }: Props) {
   const manageable = canManage && (state === "active" || state === "uninstall-pending");
 
   return (
-    <td className="px-4 py-2 text-right align-middle">
+    <div className="text-right">
       {manageable ? (
         <div className="inline-flex items-center justify-end gap-1.5">
           {state === "active" ? (
@@ -171,6 +171,6 @@ export function AgentDeviceLifecycleCell({ device, canManage }: Props) {
       )}
       {pending && <p className="mt-1 text-xs text-[var(--muted)]" aria-live="polite">กำลังบันทึก…</p>}
       {showManual && <ManualUninstallDialog label={label} platform={platform} onClose={() => setShowManual(false)} />}
-    </td>
+    </div>
   );
 }

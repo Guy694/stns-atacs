@@ -19,74 +19,91 @@ import { withBasePath } from "@/lib/base-path";
 import { DisposalForm } from "./_components/disposal-form";
 import { CancelDisposalForm, DisposalDecisionForm, DisposalExecutionForm } from "./_components/disposal-decision-form";
 import { todayBangkok } from "@/lib/local-date";
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
-import { pageHref, paginate, readPage, readSort, sortHref, sortRows, type SearchParamsLike } from "@/lib/table-sort";
+import { DataTable, type DataTableColumn, type DataTableFilter, type DataTableRow } from "@/app/_components/ui/data-table-client";
 
 // listDisposalRequests / listAwaitingExecution clamp their limit to 1,000 rows, so that is the effective cap.
 const LIST_CAP = 1000;
-const SORT_KEYS = ["id", "asset", "type", "value", "by", "status"] as const;
 const STATUS_RANK: Record<string, number> = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
 
 const baht = (value: number | null) => (value === null ? "-" : value.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-function RequestTable({ rows: allRows, empty, params, prefix = "", label, capped = false }: { rows: DisposalRequest[]; empty: string; params: SearchParamsLike; prefix?: string; label: string; capped?: boolean }) {
+const REQUEST_COLUMNS: DataTableColumn[] = [
+  { id: "id", header: "คำขอ", firstDesc: true },
+  { id: "asset", header: "ทรัพย์สิน" },
+  { id: "type", header: "ประเภท" },
+  { id: "value", header: "มูลค่าสุทธิ", align: "right", firstDesc: true },
+  { id: "by", header: "ผู้เสนอ" },
+  { id: "status", header: "สถานะ", align: "center" },
+];
+const REQUEST_CSV_HEADERS = ["เลขที่คำขอ", "วันที่เสนอ", "ทรัพย์สิน", "เลขทะเบียน", "หน่วยงาน", "ประเภท", "วิธีการจำหน่าย", "มูลค่าสุทธิ (บาท)", "ผู้เสนอ", "สถานะ"];
+
+function RequestTable({ rows: allRows, empty, caption, csvName, statusFilter = false, capped = false }: { rows: DisposalRequest[]; empty: string; caption: string; csvName: string; statusFilter?: boolean; capped?: boolean }) {
   if (allRows.length === 0) {
     return (
-      <div className="relative isolate overflow-hidden px-5 py-10 text-center text-sm text-[var(--muted)]">
+      <div className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-10 text-center text-sm text-[var(--muted)]">
         <PhotoBackdrop image="office-desk" fade="bottom" />
         <AppIcon name="archive" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
         <p>{empty}</p>
       </div>
     );
   }
-  const sort = readSort(params, SORT_KEYS, null, prefix);
-  const sorted = sortRows(allRows, sort, {
-    id: (row) => row.requestedAt,
-    asset: (row) => row.assetName,
-    type: (row) => DISPOSAL_REQUEST_TYPE_LABELS[row.requestType],
-    value: (row) => row.bookValue,
-    by: (row) => row.requestedBy,
-    status: (row) => STATUS_RANK[row.status] ?? 9,
+  const rows: DataTableRow[] = allRows.map((row) => {
+    const typeLabel = DISPOSAL_REQUEST_TYPE_LABELS[row.requestType];
+    const methodLabel = row.disposalMethod ? disposalMethodLabel(row.disposalMethod) : "";
+    const statusLabel = DISPOSAL_STATUS_LABELS[row.status];
+    const statusBadge = <StatusBadge tone={DISPOSAL_STATUS_TONES[row.status]}>{statusLabel}</StatusBadge>;
+    const requestLink = <Link href={`/disposal?requestId=${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link>;
+    const assetLink = <Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link>;
+    return {
+      id: row.id,
+      search: `#${row.id} ${row.assetName} ${row.assetRegistrationNo} ${row.facilityName} ${typeLabel} ${methodLabel} ${row.requestedBy}`,
+      filter: { status: statusLabel, type: typeLabel, facility: row.facilityName },
+      sort: { id: row.requestedAt, asset: row.assetName, type: typeLabel, value: row.bookValue, by: row.requestedBy, status: STATUS_RANK[row.status] ?? 9 },
+      csv: [row.id, formatThaiDate(row.requestedAt), row.assetName, row.assetRegistrationNo, row.facilityName, typeLabel, methodLabel, row.bookValue, row.requestedBy, statusLabel],
+      cells: {
+        id: <>{requestLink}<p className="text-xs text-[var(--muted)]">{formatThaiDate(row.requestedAt)}</p></>,
+        asset: <>{assetLink}<p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p></>,
+        type: <div className="text-xs">{typeLabel}{methodLabel ? <p className="text-[var(--muted)]">{methodLabel}</p> : null}</div>,
+        value: <span className="text-xs">{baht(row.bookValue)}</span>,
+        by: <span className="text-xs text-[var(--muted)]">{row.requestedBy}</span>,
+        status: statusBadge,
+      },
+      card: (
+        <div className="space-y-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {assetLink}
+              <p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p>
+            </div>
+            <div className="shrink-0">{statusBadge}</div>
+          </div>
+          <p className="text-xs">{typeLabel}{methodLabel ? ` · ${methodLabel}` : ""} · มูลค่าสุทธิ {baht(row.bookValue)}</p>
+          <p className="text-xs text-[var(--muted)]">{requestLink} · {formatThaiDate(row.requestedAt)} · {row.requestedBy}</p>
+        </div>
+      ),
+    };
   });
-  const paged = paginate(sorted, readPage(params, prefix));
-  const rows = paged.rows;
-  const th = (key: (typeof SORT_KEYS)[number], text: string, align: "left" | "right" | "center" = "left") => (
-    <SortableTh key={key} label={text} sortKey={key} sort={sort} align={align} href={sortHref("/disposal", params, key, sort, prefix)} />
-  );
+  const filters: DataTableFilter[] = [
+    ...(statusFilter ? [{ id: "status", label: "สถานะ" }] : []),
+    { id: "type", label: "ประเภท" },
+    { id: "facility", label: "หน่วยงาน", searchable: true },
+  ];
   return (
     <>
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-sm">
-        <thead className="bg-slate-50/60 text-xs text-[var(--muted)]">
-          <tr>
-            <th className="px-4 py-2.5 w-14 text-right font-medium">ลำดับ</th>
-            {th("id", "คำขอ")}
-            {th("asset", "ทรัพย์สิน")}
-            {th("type", "ประเภท")}
-            {th("value", "มูลค่าสุทธิ", "right")}
-            {th("by", "ผู้เสนอ")}
-            {th("status", "สถานะ", "center")}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-black/4">
-          {rows.map((row, rowIndex) => (
-            <tr key={row.id} className="hover:bg-white/50">
-              <td className="px-4 py-2.5 text-right tabular-nums text-[var(--muted)]">{(paged.start + rowIndex).toLocaleString("th-TH")}</td>
-              <td className="px-4 py-2.5"><Link href={`/disposal?requestId=${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link><p className="text-xs text-[var(--muted)]">{formatThaiDate(row.requestedAt)}</p></td>
-              <td className="px-4 py-2.5"><Link href={`/assets/${row.assetId}`} className="font-medium hover:underline">{row.assetName}</Link><p className="font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo} · {row.facilityName}</p></td>
-              <td className="px-4 py-2.5 text-xs">{DISPOSAL_REQUEST_TYPE_LABELS[row.requestType]}{row.disposalMethod ? <p className="text-[var(--muted)]">{disposalMethodLabel(row.disposalMethod)}</p> : null}</td>
-              <td className="px-4 py-2.5 text-right text-xs tabular-nums">{baht(row.bookValue)}</td>
-              <td className="px-4 py-2.5 text-xs text-[var(--muted)]">{row.requestedBy}</td>
-              <td className="px-4 py-2.5 text-center"><StatusBadge tone={DISPOSAL_STATUS_TONES[row.status]}>{DISPOSAL_STATUS_LABELS[row.status]}</StatusBadge></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <TablePagination {...paged} hrefFor={(page) => pageHref("/disposal", params, page, prefix)} label={label} className="border-t border-black/6" />
-    {capped && (
-      <p className="border-t border-black/6 px-4 py-2 text-xs text-amber-700">แสดงสูงสุด {LIST_CAP.toLocaleString("th-TH")} รายการ ดูรายการทั้งหมดได้ในรายงาน</p>
-    )}
+      <DataTable
+        caption={caption}
+        columns={REQUEST_COLUMNS}
+        rows={rows}
+        numbered
+        searchPlaceholder="ค้นหาเลขที่คำขอ ทรัพย์สิน เลขทะเบียน หน่วยงาน หรือผู้เสนอ"
+        filters={filters}
+        csvName={csvName}
+        csvHeaders={REQUEST_CSV_HEADERS}
+        emptyText="ไม่พบคำขอที่ตรงกับเงื่อนไข"
+      />
+      {capped && (
+        <p className="px-1 text-xs text-amber-700">แสดงสูงสุด {LIST_CAP.toLocaleString("th-TH")} รายการ ดูรายการทั้งหมดได้ในรายงาน</p>
+      )}
     </>
   );
 }
@@ -342,20 +359,20 @@ export default async function DisposalPage({ searchParams }: Props) {
         <p className="glass-panel rounded-2xl p-5 text-sm text-amber-700">ยังไม่ได้เปิดใช้คำขอจำหน่ายแบบอนุมัติ (ต้องรัน database/add_asset_lifecycle.sql)</p>
       ) : (
         <>
-          <section className="glass-panel overflow-hidden rounded-2xl">
-            <div className="border-b border-black/6 px-5 py-3">
+          <section className="flex flex-col gap-2">
+            <div className="px-1">
               <h2 className="font-semibold">คำขอรออนุมัติ <span className="ml-1 text-sm font-normal text-[var(--muted)]">{pendingList.rows.length} รายการ</span></h2>
               {canApprove && <p className="mt-0.5 text-xs text-[var(--muted)]">เลือกหมายเลขคำขอเพื่อพิจารณาอนุมัติหรือไม่อนุมัติ</p>}
             </div>
-            <RequestTable rows={pendingList.rows} empty="ไม่มีคำขอรออนุมัติ" params={params} label="แบ่งหน้าคำขอรออนุมัติ" capped={pendingList.rows.length >= LIST_CAP} />
+            <RequestTable rows={pendingList.rows} empty="ไม่มีคำขอรออนุมัติ" caption="คำขอรออนุมัติ" csvName="คำขอจำหน่ายรออนุมัติ-ATACS" capped={pendingList.rows.length >= LIST_CAP} />
           </section>
           {awaiting.length > 0 && (
-            <section id="awaiting-execution" className="glass-panel overflow-hidden rounded-2xl">
-              <div className="border-b border-black/6 px-5 py-3">
+            <section id="awaiting-execution" className="flex flex-col gap-2">
+              <div className="px-1">
                 <h2 className="font-semibold">อนุมัติแล้ว รอบันทึกผลการจำหน่าย <span className="ml-1 text-sm font-normal text-[var(--muted)]">{awaiting.length} รายการ</span></h2>
                 <p className="mt-0.5 text-xs text-[var(--muted)]">เลือกหมายเลขคำขอเพื่อบันทึกวันที่ขาย/โอน/ทำลาย เลขที่หลักฐาน และเงินที่ได้รับ</p>
               </div>
-              <RequestTable rows={awaiting} empty="" params={params} prefix="a" label="แบ่งหน้าคำขอรอบันทึกผล" capped={awaiting.length >= LIST_CAP} />
+              <RequestTable rows={awaiting} empty="" caption="คำขออนุมัติแล้ว รอบันทึกผลการจำหน่าย" csvName="คำขอจำหน่ายรอบันทึกผล-ATACS" capped={awaiting.length >= LIST_CAP} />
             </section>
           )}
           <section className="glass-panel rounded-2xl p-5">
@@ -378,12 +395,12 @@ export default async function DisposalPage({ searchParams }: Props) {
               </form>
             </div>
           </section>
-          <section className="glass-panel overflow-hidden rounded-2xl">
-            <div className="flex items-center justify-between border-b border-black/6 px-5 py-3">
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-1">
               <h2 className="font-semibold">ผลการพิจารณาล่าสุด</h2>
               <Link href="/reports?view=disposal" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">ดูรายงาน <AppIcon name="arrow-right" className="h-3.5 w-3.5" /></Link>
             </div>
-            <RequestTable rows={decided} empty="ยังไม่มีผลการพิจารณา" params={params} prefix="h" label="แบ่งหน้าผลการพิจารณา" capped={decidedList.rows.length >= LIST_CAP} />
+            <RequestTable rows={decided} empty="ยังไม่มีผลการพิจารณา" caption="ผลการพิจารณาล่าสุด" csvName="ผลการพิจารณาจำหน่าย-ATACS" statusFilter capped={decidedList.rows.length >= LIST_CAP} />
           </section>
         </>
       )}

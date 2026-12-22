@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { assetTypeLabel, isItAsset } from "@/lib/asset-policy";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/date-format";
@@ -46,6 +47,24 @@ function urgencyTone(days: number): "danger" | "warning" | "neutral" {
   return "neutral";
 }
 
+function urgencyLabel(days: number) {
+  if (days <= 7) return "วิกฤต ≤ 7 วัน";
+  if (days <= 20) return "เฝ้าระวัง ≤ 20 วัน";
+  return "มากกว่า 20 วัน";
+}
+
+const URGENCY_OPTIONS = ["วิกฤต ≤ 7 วัน", "เฝ้าระวัง ≤ 20 วัน", "มากกว่า 20 วัน"].map((value) => ({ value, label: value }));
+
+const COLUMNS: DataTableColumn[] = [
+  { id: "days", header: "คงเหลือ", className: "w-28" },
+  { id: "asset", header: "ทรัพย์สิน" },
+  { id: "facility", header: "หน่วยงาน" },
+  { id: "type", header: "ประเภท" },
+  { id: "endDate", header: "วันหมดอายุ" },
+  { id: "status", header: "สถานะ" },
+  { id: "more", header: "เพิ่มเติม", align: "right", sortable: false, className: "w-32" },
+];
+
 function DetailField({ label, value }: { label: string; value?: string | number }) {
   return (
     <div className="min-w-0 border-b border-black/6 py-3 last:border-b-0">
@@ -83,6 +102,80 @@ export function ExpiringMaintenanceTable({
     };
   }, [selectedRow]);
 
+  const tableRows = useMemo<DataTableRow[]>(
+    () =>
+      rows.map((row) => {
+        const urgency = urgencyLabel(row.daysRemaining);
+        const type = assetTypeLabel(row);
+        const status = assetStatusLabel(row.currentStatus);
+        const endDate = formatThaiDate(row.maintenanceEndDate);
+        const daysBadge = (
+          <StatusBadge tone={urgencyTone(row.daysRemaining)} className="font-mono">
+            {row.daysRemaining} วัน
+          </StatusBadge>
+        );
+        const statusBadge = <StatusBadge tone={assetStatusTone(row.currentStatus)}>{status}</StatusBadge>;
+        const detailButton = (
+          <button
+            type="button"
+            onClick={() => setSelectedRow(row)}
+            className="min-h-10 rounded-xl border border-black/10 bg-white px-3 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--accent)] hover:text-[var(--accent-strong)]"
+          >
+            รายละเอียด
+          </button>
+        );
+        return {
+          id: row.id,
+          search: `${row.assetName} ${row.assetRegistrationNo} ${row.facilityName} ${row.districtName} ${type}`,
+          filter: { urgency, facility: row.facilityName, type, status },
+          sort: { days: row.daysRemaining, asset: row.assetName, facility: row.facilityName, type, endDate: row.maintenanceEndDate, status },
+          csv: [row.daysRemaining, row.assetName, row.assetRegistrationNo, row.facilityName, row.districtName, type, endDate, status],
+          cells: {
+            days: daysBadge,
+            asset: (
+              <div className="max-w-[260px]">
+                <p className="truncate font-semibold text-[var(--foreground)]">{row.assetName}</p>
+                <p className="mt-0.5 truncate font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo || "-"}</p>
+              </div>
+            ),
+            facility: (
+              <div className="max-w-[240px]">
+                <p className="truncate font-medium text-[var(--foreground)]">{row.facilityName}</p>
+                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">{row.districtName}</p>
+              </div>
+            ),
+            type: (
+              <>
+                <p className="font-medium text-[var(--foreground)]">{type}</p>
+                {isItAsset(row) && <p className="mt-0.5 text-xs text-[var(--muted)]">{row.assetGroup}</p>}
+              </>
+            ),
+            endDate: <span className="text-xs text-[var(--foreground)]">{endDate}</span>,
+            status: statusBadge,
+            more: detailButton,
+          },
+          card: (
+            <div className="space-y-1.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold leading-snug">{row.assetName}</p>
+                  <p className="mt-0.5 font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo || "-"}</p>
+                </div>
+                {daysBadge}
+              </div>
+              <p className="text-xs text-[var(--muted)]">{row.facilityName} · {row.districtName}</p>
+              <p className="text-xs text-[var(--muted)]">{type} · หมดอายุ {endDate}</p>
+              <div className="flex items-center justify-between gap-3">
+                {statusBadge}
+                {detailButton}
+              </div>
+            </div>
+          ),
+        };
+      }),
+    [rows],
+  );
+
   return (
     <div className="glass-panel rounded-2xl p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -117,59 +210,24 @@ export function ExpiringMaintenanceTable({
             <p className="text-xs text-[var(--muted)]">กด “รายละเอียด” เพื่อดูข้อมูลเพิ่มเติมของแต่ละรายการ</p>
           </div>
 
-          <div className="max-h-[520px] overflow-auto">
-            <table className="min-w-[920px] w-full border-collapse text-left text-sm">
-              <thead className="sticky top-0 z-10 border-b border-black/8 bg-[var(--neutral-bg)] text-xs text-[var(--muted)]">
-                <tr>
-                  <th className="px-4 py-3 w-14 text-right font-medium">ลำดับ</th>
-                  <th className="w-28 px-4 py-3 font-medium">คงเหลือ</th>
-                  <th className="px-4 py-3 font-medium">ทรัพย์สิน</th>
-                  <th className="px-4 py-3 font-medium">หน่วยงาน</th>
-                  <th className="px-4 py-3 font-medium">ประเภท</th>
-                  <th className="px-4 py-3 font-medium">วันหมดอายุ</th>
-                  <th className="px-4 py-3 font-medium">สถานะ</th>
-                  <th className="w-32 px-4 py-3 text-right font-medium">เพิ่มเติม</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/6">
-                {rows.map((row, rowIndex) => (
-                  <tr key={row.id} className="align-top transition hover:bg-[var(--primary-soft)]/40">
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--muted)]">{(rowIndex + 1).toLocaleString("th-TH")}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge tone={urgencyTone(row.daysRemaining)} className="font-mono">
-                        {row.daysRemaining} วัน
-                      </StatusBadge>
-                    </td>
-                    <td className="max-w-[260px] px-4 py-3">
-                      <p className="truncate font-semibold text-[var(--foreground)]">{row.assetName}</p>
-                      <p className="mt-0.5 truncate font-mono text-xs text-[var(--muted)]">{row.assetRegistrationNo || "-"}</p>
-                    </td>
-                    <td className="max-w-[240px] px-4 py-3">
-                      <p className="truncate font-medium text-[var(--foreground)]">{row.facilityName}</p>
-                      <p className="mt-0.5 truncate text-xs text-[var(--muted)]">{row.districtName}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-[var(--foreground)]">{assetTypeLabel(row)}</p>
-                      {isItAsset(row) && <p className="mt-0.5 text-xs text-[var(--muted)]">{row.assetGroup}</p>}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[var(--foreground)]">{formatThaiDate(row.maintenanceEndDate)}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge tone={assetStatusTone(row.currentStatus)}>{assetStatusLabel(row.currentStatus)}</StatusBadge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRow(row)}
-                        className="min-h-10 rounded-xl border border-black/10 bg-white px-3 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--accent)] hover:text-[var(--accent-strong)]"
-                      >
-                        รายละเอียด
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="สัญญาบำรุงรักษาใกล้หมดอายุ"
+            columns={COLUMNS}
+            rows={tableRows}
+            numbered
+            initialSort={{ key: "days", dir: "asc" }}
+            searchPlaceholder="ค้นหาชื่อทรัพย์สิน เลขทะเบียน หรือหน่วยงาน"
+            filters={[
+              { id: "urgency", label: "ความเร่งด่วน", options: URGENCY_OPTIONS },
+              { id: "facility", label: "หน่วยงาน", searchable: true },
+              { id: "type", label: "ประเภท" },
+              { id: "status", label: "สถานะ" },
+            ]}
+            csvName="สัญญา-MA-ใกล้หมดอายุ-ATACS"
+            csvHeaders={["คงเหลือ (วัน)", "ทรัพย์สิน", "เลขทะเบียน", "หน่วยงาน", "อำเภอ", "ประเภท", "วันหมดอายุ", "สถานะ"]}
+            emptyText="ไม่พบรายการตามเงื่อนไข"
+            bare
+          />
         </div>
       )}
 

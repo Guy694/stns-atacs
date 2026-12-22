@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { EmptyState, PageHero, SummaryCard } from "@/app/(main)/admin/_components/page-hero";
 import { TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { getCurrentUser } from "@/lib/auth";
@@ -25,6 +26,7 @@ import { serverSecurityChecks } from "@/lib/security-checks";
 
 import { getPasswordLoginState, loginMethodCoverage } from "@/lib/password-login";
 
+import { locationLabel } from "@/lib/visitor-log";
 import { ensureIpGeoInBackground, geoForIps } from "@/lib/visitor-log-data";
 
 import { DailyChart } from "./_components/daily-chart";
@@ -42,6 +44,13 @@ const CHECK_BADGE: Record<CheckStatus, "success" | "warning" | "danger"> = { ok:
 const CHECK_LABEL: Record<CheckStatus, string> = { ok: "ปกติ", warning: "ควรตรวจ", critical: "มีปัญหา" };
 const WINDOW_LABEL: Record<number, string> = { 1: "24 ชั่วโมง", 7: "7 วัน", 30: "30 วัน", 90: "90 วัน" };
 const n = (value: number) => value.toLocaleString("th-TH");
+
+const IP_COLUMNS: DataTableColumn[] = [
+  { id: "ip", header: "IP / ตำแหน่ง" },
+  { id: "total", header: "ครั้ง", align: "right", firstDesc: true },
+  { id: "kinds", header: "เหตุการณ์ / บัญชีที่ลอง", sortable: false },
+  { id: "lastSeen", header: "ล่าสุด", firstDesc: true },
+];
 
 function hrefWith(filter: SecurityFilterParams, patch: Partial<Record<keyof SecurityFilterParams | "page", string | number | undefined>>, path = "/admin/security/") {
   const merged: Record<string, string | number | undefined> = { ...filter, ...patch };
@@ -121,6 +130,45 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
   }
 
   const windowLabel = WINDOW_LABEL[filter.days];
+  // ตาราง IP น่าสงสัยมีไม่เกิน 10 แถว (LIMIT ใน SQL) จึงค้นหา/เรียงฝั่ง client ได้ — ไม่มี CSV ฝั่ง client เพราะมี IP
+  const ipRows: DataTableRow[] = (data?.ips ?? []).map((item) => {
+    const geo = data?.geo.get(item.ip);
+    const ipCell = (
+      <>
+        <IpLocation ip={item.ip} geo={geo} href={hrefWith(filter, { ip: item.ip, page: undefined })} />
+        {item.succeeded > 0 && (
+          <StatusBadge tone="warning" className="mt-1 block w-fit text-[10px]">เข้าสู่ระบบสำเร็จ {n(item.succeeded)} ครั้ง</StatusBadge>
+        )}
+      </>
+    );
+    const kinds = item.kinds.map((kind) => describeSecurityEvent(kind));
+    const kindsCell = (
+      <>
+        <div className="flex flex-wrap gap-1">
+          {item.kinds.map((kind, index) => <StatusBadge key={kind} tone={TONE_BADGE[kinds[index].tone]} className="text-[10px]">{kinds[index].label}</StatusBadge>)}
+        </div>
+        {item.identities.length > 0 && <p className="mt-1 break-all text-xs text-[var(--muted)]">{item.identities.join(", ")}</p>}
+      </>
+    );
+    const lastSeen = <span className="whitespace-nowrap text-xs text-[var(--muted)]">{formatThaiDateTime(item.lastSeen)}</span>;
+    return {
+      id: item.ip,
+      search: [item.ip, geo ? locationLabel(geo) : "", geo?.isp, ...kinds.map((kind) => kind.label), ...item.identities].filter(Boolean).join(" "),
+      filter: { succeeded: item.succeeded > 0 ? "เคยสำเร็จ" : "ไม่เคยสำเร็จ" },
+      sort: { ip: item.ip, total: item.total, lastSeen: item.lastSeen },
+      cells: { ip: ipCell, total: <span className="font-semibold">{n(item.total)}</span>, kinds: kindsCell, lastSeen },
+      card: (
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">{ipCell}</div>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">{n(item.total)} ครั้ง</span>
+          </div>
+          {kindsCell}
+          <p className="text-xs text-[var(--muted)]">ล่าสุด {formatThaiDateTime(item.lastSeen)}</p>
+        </div>
+      ),
+    };
+  });
   const hasEventFilter = Boolean(filter.group || filter.type || filter.ip || filter.search);
 
   return (
@@ -265,41 +313,17 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
               {data.ips.length === 0 ? (
                 <EmptyState icon="shield" title="ไม่พบ IP ที่น่าสงสัย" description={`ไม่มีเหตุการณ์น่าสงสัยในช่วง ${windowLabel}`} />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-sm">
-                    <thead className="bg-black/[0.03] text-left text-xs text-[var(--muted)]">
-                      <tr>
-                        <th className="px-4 py-2.5 font-medium">IP / ตำแหน่ง</th>
-                        <th className="px-4 py-2.5 text-right font-medium">ครั้ง</th>
-                        <th className="px-4 py-2.5 font-medium">เหตุการณ์ / บัญชีที่ลอง</th>
-                        <th className="px-4 py-2.5 font-medium">ล่าสุด</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.ips.map((item) => (
-                        <tr key={item.ip} className="border-t border-[var(--line)] align-top">
-                          <td className="px-4 py-2.5">
-                            <IpLocation ip={item.ip} geo={data.geo.get(item.ip)} href={hrefWith(filter, { ip: item.ip, page: undefined })} />
-                            {item.succeeded > 0 && (
-                              <StatusBadge tone="warning" className="mt-1 block w-fit text-[10px]">เข้าสู่ระบบสำเร็จ {n(item.succeeded)} ครั้ง</StatusBadge>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{n(item.total)}</td>
-                          <td className="px-4 py-2.5">
-                            <div className="flex flex-wrap gap-1">
-                              {item.kinds.map((kind) => {
-                                const info = describeSecurityEvent(kind);
-                                return <StatusBadge key={kind} tone={TONE_BADGE[info.tone]} className="text-[10px]">{info.label}</StatusBadge>;
-                              })}
-                            </div>
-                            {item.identities.length > 0 && <p className="mt-1 break-all text-xs text-[var(--muted)]">{item.identities.join(", ")}</p>}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-[var(--muted)]">{formatThaiDateTime(item.lastSeen)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+          verticalAlign="top"
+                  caption={`IP ที่มีเหตุการณ์น่าสงสัยมากที่สุด (${windowLabel})`}
+                  columns={IP_COLUMNS}
+                  rows={ipRows}
+                  pageSize={10}
+                  searchPlaceholder="ค้นหา IP ตำแหน่ง หรือบัญชีที่ลอง"
+                  filters={[{ id: "succeeded", label: "เข้าสู่ระบบสำเร็จ" }]}
+                  emptyText="ไม่พบ IP ตามเงื่อนไข"
+                  bare
+                />
               )}
             </section>
 

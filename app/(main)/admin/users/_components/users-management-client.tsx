@@ -1,16 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
-import { FacilitySelect } from "@/app/_components/ui/facility-select";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { EmptyState } from "@/app/(main)/admin/_components/page-hero";
 import { StatusBadge, activeTone } from "@/app/_components/ui/status-badge";
 import { approveUsersAction } from "@/app/(main)/admin/users/actions";
 import { UserRowActions } from "@/app/(main)/admin/users/_components/user-row-actions";
-import { useTableState } from "@/app/_components/ui/use-table-state";
 import { formatThaiDateTime } from "@/lib/date-format";
 
 export type ManagedUser = {
@@ -82,70 +80,52 @@ function UserActions({ user, facilities, currentUserId, thaidLinkColumnAvailable
   );
 }
 
+const PENDING_COLUMNS: DataTableColumn[] = [
+  { id: "select", header: "", sortable: false, className: "w-12" },
+  { id: "name", header: "ผู้ลงทะเบียน" },
+  { id: "contact", header: "ข้อมูลติดต่อ" },
+  { id: "facility", header: "หน่วยงาน" },
+  { id: "action", header: "ดำเนินการ", align: "right", sortable: false },
+];
+
+const USER_COLUMNS: DataTableColumn[] = [
+  { id: "name", header: "ผู้ใช้งาน" },
+  { id: "account", header: "บัญชี" },
+  { id: "facility", header: "หน่วยงาน" },
+  { id: "role", header: "สิทธิ์" },
+  { id: "status", header: "สถานะ" },
+  { id: "lastLogin", header: "เข้าใช้งานล่าสุด", firstDesc: true },
+  { id: "action", header: "จัดการ", align: "right", sortable: false },
+];
+
 export function UsersManagementClient({ users, facilities, currentUserId, thaidLinkColumnAvailable = false }: Props) {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
-  const [facilityFilter, setFacilityFilter] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [successMessage, setSuccessMessage] = useState("");
   const [approvePending, startApprove] = useTransition();
 
-  const facilityOptions = useMemo(
-    () => facilities.map((facility) => ({ id: facility.id, name: facility.facility_name, typecode: facility.typecode, districtName: facility.district_name })),
+  const pendingRegistrations = useMemo(() => users.filter((user) => !user.is_active && !user.last_login_at), [users]);
+  const systemUsers = useMemo(() => users.filter((user) => user.is_active || user.last_login_at), [users]);
+  const facilityNameById = useMemo(
+    () =>
+      new Map(
+        facilities.map((facility) => [
+          facility.id,
+          `${facility.facility_name}${facility.district_name ? ` · อ.${facility.district_name}` : ""}`,
+        ])
+      ),
     [facilities]
   );
-  const pendingRegistrations = users.filter((user) => !user.is_active && !user.last_login_at);
-  const systemUsers = users.filter((user) => user.is_active || user.last_login_at);
-  const facilityNameById = new Map(
-    facilities.map((facility) => [
-      facility.id,
-      `${facility.facility_name}${facility.district_name ? ` · อ.${facility.district_name}` : ""}`,
-    ])
-  );
-
-  const filteredUsers = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("th");
-    return systemUsers.filter((user) => {
-      const matchesStatus =
-        status === "all" || (status === "active" ? !!user.is_active : !user.is_active);
-      if (!matchesStatus) return false;
-      if (facilityFilter && String(user.facility_id ?? "") !== facilityFilter) return false;
-      if (!normalizedQuery) return true;
-      return [user.full_name, user.officer_position, user.email, user.username, user.thaid_cid]
-        .filter(Boolean)
-        .some((value) => String(value).toLocaleLowerCase("th").includes(normalizedQuery));
-    });
-  }, [query, status, facilityFilter, systemUsers]);
-
-  function facilityLabel(user: ManagedUser) {
-    return user.facility_id ? facilityNameById.get(user.facility_id) ?? `หน่วยงาน #${user.facility_id}` : null;
-  }
-
-  const pendingTable = useTableState(pendingRegistrations, {
-    name: (user) => user.full_name,
-    contact: (user) => user.email ?? user.username,
-    facility: facilityLabel,
-  });
-
-  const usersTable = useTableState(filteredUsers, {
-    name: (user) => user.full_name,
-    account: (user) => user.email ?? user.username,
-    facility: (user) => (user.role === "officer" ? facilityLabel(user) : null),
-    role: (user) => roleRank[user.role],
-    status: (user) => (user.is_active ? 0 : 1),
-    lastLogin: (user) => isoOrNull(user.last_login_at),
-  });
 
   const allPendingSelected =
     pendingRegistrations.length > 0 && pendingRegistrations.every((user) => selectedIds.includes(user.id));
 
-  function toggleSelected(userId: number) {
+  const toggleSelected = useCallback((userId: number) => {
     setSelectedIds((current) =>
       current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]
     );
-  }
+  }, []);
 
-  function approveSelected(ids: number[]) {
+  const approveSelected = useCallback((ids: number[]) => {
     if (ids.length === 0) return;
     const confirmed = window.confirm(`ยืนยันอนุมัติผู้ลงทะเบียน ${ids.length} รายการให้เข้าใช้งานระบบ?`);
     if (!confirmed) return;
@@ -154,7 +134,166 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
       setSelectedIds([]);
       setSuccessMessage(`อนุมัติผู้ลงทะเบียน ${ids.length} รายการเรียบร้อยแล้ว`);
     });
-  }
+  }, []);
+
+  const pendingRows = useMemo<DataTableRow[]>(() => {
+    const facilityLabel = (user: ManagedUser) =>
+      user.facility_id ? facilityNameById.get(user.facility_id) ?? `หน่วยงาน #${user.facility_id}` : null;
+
+    return pendingRegistrations.map((user) => {
+      const facility = facilityLabel(user);
+      const position = user.officer_position ?? "ยังไม่ระบุตำแหน่ง";
+      const checkbox = (size: string) => (
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(user.id)}
+          onChange={() => toggleSelected(user.id)}
+          aria-label={`เลือก ${user.full_name}`}
+          className={`${size} accent-[var(--accent-strong)]`}
+        />
+      );
+      return {
+        id: user.id,
+        search: [user.full_name, user.officer_position, user.email, user.username, facility].filter(Boolean).join(" "),
+        filter: { facility: facility ?? "ยังไม่ระบุ" },
+        sort: { name: user.full_name, contact: user.email ?? user.username, facility },
+        csv: [user.full_name, position, user.username ?? "", facility ?? "ยังไม่ระบุ"],
+        cells: {
+          select: checkbox("h-4 w-4"),
+          name: (
+            <>
+              <p className="font-semibold">{user.full_name}</p>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">{position}</p>
+            </>
+          ),
+          contact: (
+            <div className="text-[var(--muted)]">
+              <p>{user.email ?? "ไม่มีอีเมล"}</p>
+              <p className="mt-0.5 font-mono text-xs">{user.username ? `@${user.username}` : "ยืนยันตัวตนภายนอก"}</p>
+            </div>
+          ),
+          facility: <span className="text-[var(--muted)]">{facility ?? "ยังไม่ระบุ"}</span>,
+          action: (
+            <ActionIconButton
+              icon="check"
+              tone="primary"
+              label={`อนุมัติ ${user.full_name}`}
+              disabled={approvePending}
+              onClick={() => approveSelected([user.id])}
+            />
+          ),
+        },
+        card: (
+          <article className="space-y-3">
+            <div className="flex items-start gap-3">
+              <span className="mt-1 flex">{checkbox("h-5 w-5")}</span>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">{user.full_name}</h3>
+                <p className="text-sm text-[var(--muted)]">{position}</p>
+              </div>
+            </div>
+            <dl className="grid gap-2 text-sm">
+              <div><dt className="text-xs text-[var(--muted)]">อีเมล</dt><dd className="break-all">{user.email ?? "ไม่มีอีเมล"}</dd></div>
+              <div><dt className="text-xs text-[var(--muted)]">หน่วยงาน</dt><dd>{facility ?? "ยังไม่ระบุ"}</dd></div>
+            </dl>
+            <button
+              type="button"
+              disabled={approvePending}
+              onClick={() => approveSelected([user.id])}
+              className="primary-action w-full"
+            >
+              <AppIcon name="check" size={16} />
+              อนุมัติผู้ลงทะเบียนรายนี้
+            </button>
+          </article>
+        ),
+      };
+    });
+  }, [pendingRegistrations, selectedIds, approvePending, facilityNameById, toggleSelected, approveSelected]);
+
+  const userRows = useMemo<DataTableRow[]>(
+    () =>
+      systemUsers.map((user) => {
+        const facility = user.facility_id ? facilityNameById.get(user.facility_id) ?? `หน่วยงาน #${user.facility_id}` : null;
+        const shownFacility = user.role === "officer" ? facility : null;
+        const statusLabel = user.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน";
+        const roleBadge = <StatusBadge tone="info">{roleLabel(user.role)}</StatusBadge>;
+        const statusBadge = <StatusBadge tone={activeTone(!!user.is_active)}>{statusLabel}</StatusBadge>;
+        const actions = <UserActions user={user} facilities={facilities} currentUserId={currentUserId} thaidLinkColumnAvailable={thaidLinkColumnAvailable} />;
+        return {
+          id: user.id,
+          // ค้นหาด้วย ThaiD ได้เหมือนเดิม (ไม่แสดงในตารางและไม่ส่งออก CSV)
+          search: [user.full_name, user.officer_position, user.email, user.username, user.thaid_cid, shownFacility].filter(Boolean).join(" "),
+          filter: { facility: facility ?? "ยังไม่ระบุ", role: roleLabel(user.role), status: statusLabel },
+          sort: {
+            name: user.full_name,
+            account: user.email ?? user.username,
+            facility: shownFacility,
+            role: roleRank[user.role],
+            status: user.is_active ? 0 : 1,
+            lastLogin: isoOrNull(user.last_login_at),
+          },
+          csv: [user.full_name, user.officer_position ?? "", user.username ?? "", shownFacility ?? "", roleLabel(user.role), statusLabel, formatDate(user.last_login_at)],
+          cells: {
+            name: (
+              <>
+                <p className="font-semibold">{user.full_name}</p>
+                <p className="mt-0.5 text-xs text-[var(--muted)]">{user.officer_position ?? "–"}</p>
+              </>
+            ),
+            account: (
+              <div className="text-[var(--muted)]">
+                <p className="break-all">{user.email ?? "ไม่มีอีเมล"}</p>
+                <p className="mt-0.5 font-mono text-xs">{user.username ? `@${user.username}` : "ThaiD / Google"}</p>
+              </div>
+            ),
+            facility: <span className="text-[var(--muted)]">{shownFacility || "–"}</span>,
+            role: roleBadge,
+            status: statusBadge,
+            lastLogin: <span className="text-xs text-[var(--muted)]">{formatDate(user.last_login_at)}</span>,
+            action: actions,
+          },
+          card: (
+            <article className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold">{user.full_name}</h3>
+                  <p className="text-sm text-[var(--muted)]">{user.officer_position ?? roleLabel(user.role)}</p>
+                </div>
+                {actions}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {roleBadge}
+                {statusBadge}
+              </div>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div><dt className="text-xs text-[var(--muted)]">บัญชี</dt><dd className="break-all">{user.email ?? user.username ?? "ThaiD / Google"}</dd></div>
+                <div><dt className="text-xs text-[var(--muted)]">เข้าใช้งานล่าสุด</dt><dd>{formatDate(user.last_login_at)}</dd></div>
+              </dl>
+            </article>
+          ),
+        };
+      }),
+    [systemUsers, facilityNameById, facilities, currentUserId, thaidLinkColumnAvailable]
+  );
+
+  const pendingColumns = PENDING_COLUMNS.map((column) =>
+    column.id === "select"
+      ? {
+          ...column,
+          label: "เลือก",
+          header: (
+            <input
+              type="checkbox"
+              checked={allPendingSelected}
+              onChange={() => setSelectedIds(allPendingSelected ? [] : pendingRegistrations.map((user) => user.id))}
+              aria-label="เลือกผู้ลงทะเบียนทั้งหมด"
+              className="h-4 w-4 accent-[var(--accent-strong)]"
+            />
+          ),
+        }
+      : column
+  );
 
   return (
     <div className="space-y-10">
@@ -192,223 +331,41 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
             className="rounded-2xl border border-[var(--line)] bg-white py-10"
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full text-sm">
-                <thead className="text-xs">
-                  <tr>
-                    <th className="px-4 py-3 w-14 text-right font-medium">ลำดับ</th>
-                    <th className="w-12 px-4 py-3 text-left">
-                      <input
-                        type="checkbox"
-                        checked={allPendingSelected}
-                        onChange={() => setSelectedIds(allPendingSelected ? [] : pendingRegistrations.map((user) => user.id))}
-                        aria-label="เลือกผู้ลงทะเบียนทั้งหมด"
-                        className="h-4 w-4 accent-[var(--accent-strong)]"
-                      />
-                    </th>
-                    <SortableTh label="ผู้ลงทะเบียน" sortKey="name" sort={pendingTable.sort} onSort={pendingTable.onSort} className="px-4 py-3 font-semibold" />
-                    <SortableTh label="ข้อมูลติดต่อ" sortKey="contact" sort={pendingTable.sort} onSort={pendingTable.onSort} className="px-4 py-3 font-semibold" />
-                    <SortableTh label="หน่วยงาน" sortKey="facility" sort={pendingTable.sort} onSort={pendingTable.onSort} className="px-4 py-3 font-semibold" />
-                    <th className="px-4 py-3 text-right font-semibold">ดำเนินการ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {pendingTable.rows.map((user, rowIndex) => (
-                    <tr key={user.id}>
-                      <td className="px-4 py-4 text-right tabular-nums text-[var(--muted)]">{(pendingTable.start + rowIndex).toLocaleString("th-TH")}</td>
-                      <td className="px-4 py-4">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(user.id)}
-                          onChange={() => toggleSelected(user.id)}
-                          aria-label={`เลือก ${user.full_name}`}
-                          className="h-4 w-4 accent-[var(--accent-strong)]"
-                        />
-                      </td>
-                      <td className="px-4 py-4">
-                        <p className="font-semibold">{user.full_name}</p>
-                        <p className="mt-0.5 text-xs text-[var(--muted)]">{user.officer_position ?? "ยังไม่ระบุตำแหน่ง"}</p>
-                      </td>
-                      <td className="px-4 py-4 text-[var(--muted)]">
-                        <p>{user.email ?? "ไม่มีอีเมล"}</p>
-                        <p className="mt-0.5 font-mono text-xs">{user.username ? `@${user.username}` : "ยืนยันตัวตนภายนอก"}</p>
-                      </td>
-                      <td className="px-4 py-4 text-[var(--muted)]">
-                        {facilityLabel(user) ?? "ยังไม่ระบุ"}
-                      </td>
-                      <td className="px-4 py-4 text-right">
-                        <ActionIconButton
-                          icon="check"
-                          tone="primary"
-                          label={`อนุมัติ ${user.full_name}`}
-                          disabled={approvePending}
-                          onClick={() => approveSelected([user.id])}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="divide-y divide-stone-100 lg:hidden">
-              {pendingTable.rows.map((user) => (
-                <article key={user.id} className="space-y-3 p-4">
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(user.id)}
-                      onChange={() => toggleSelected(user.id)}
-                      aria-label={`เลือก ${user.full_name}`}
-                      className="mt-1 h-5 w-5 accent-[var(--accent-strong)]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold">{user.full_name}</h3>
-                      <p className="text-sm text-[var(--muted)]">{user.officer_position ?? "ยังไม่ระบุตำแหน่ง"}</p>
-                    </div>
-                  </div>
-                  <dl className="grid gap-2 text-sm">
-                    <div><dt className="text-xs text-[var(--muted)]">อีเมล</dt><dd className="break-all">{user.email ?? "ไม่มีอีเมล"}</dd></div>
-                    <div><dt className="text-xs text-[var(--muted)]">หน่วยงาน</dt><dd>{facilityLabel(user) ?? "ยังไม่ระบุ"}</dd></div>
-                  </dl>
-                  <button
-                    type="button"
-                    disabled={approvePending}
-                    onClick={() => approveSelected([user.id])}
-                    className="primary-action w-full"
-                  >
-                    <AppIcon name="check" size={16} />
-                    อนุมัติผู้ลงทะเบียนรายนี้
-                  </button>
-                </article>
-              ))}
-            </div>
-
-            <TablePagination {...pendingTable} onPage={pendingTable.onPage} label="แบ่งหน้าผู้ลงทะเบียนรออนุมัติ" className="border-t border-black/6" />
-          </div>
+          <DataTable
+            caption="ผู้ลงทะเบียนรออนุมัติ"
+            columns={pendingColumns}
+            rows={pendingRows}
+            numbered
+            searchPlaceholder="ค้นหาชื่อ อีเมล Username หรือหน่วยงาน"
+            filters={[{ id: "facility", label: "หน่วยงาน", searchable: true }]}
+            csvName="ผู้ลงทะเบียนรออนุมัติ-ATACS"
+            csvHeaders={["ชื่อ-นามสกุล", "ตำแหน่ง", "Username", "หน่วยงาน"]}
+            emptyText="ไม่พบผู้ลงทะเบียนตามเงื่อนไข"
+          />
         )}
       </section>
 
       <section aria-labelledby="system-users-heading" className="space-y-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <h2 id="system-users-heading" className="text-xl font-semibold">ผู้ใช้งานระบบ</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">บัญชีที่อนุมัติแล้วและบัญชีที่ถูกปิดใช้งาน</p>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,16rem)_auto]">
-            <label className="sr-only" htmlFor="user-search">ค้นหาผู้ใช้งาน</label>
-            <div className="relative">
-              <AppIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-              <input
-                id="user-search"
-                type="search"
-                value={query}
-                onChange={(event) => { setQuery(event.target.value); usersTable.resetPage(); }}
-                placeholder="ค้นหาชื่อ อีเมล Username หรือ ThaiD"
-                className="filter-control pl-9"
-              />
-            </div>
-            <FacilitySelect
-              facilities={facilityOptions}
-              value={facilityFilter}
-              onChange={(next) => { setFacilityFilter(next); usersTable.resetPage(); }}
-              emptyLabel="ทุกหน่วยงาน"
-              aria-label="กรองตามหน่วยงาน"
-            />
-            <label className="sr-only" htmlFor="user-status">กรองสถานะผู้ใช้งาน</label>
-            <select
-              id="user-status"
-              value={status}
-              onChange={(event) => { setStatus(event.target.value as typeof status); usersTable.resetPage(); }}
-              className="filter-control sm:w-auto"
-            >
-              <option value="all">ทุกสถานะ</option>
-              <option value="active">ใช้งานอยู่</option>
-              <option value="inactive">ปิดใช้งาน</option>
-            </select>
-          </div>
+        <div>
+          <h2 id="system-users-heading" className="text-xl font-semibold">ผู้ใช้งานระบบ</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">บัญชีที่อนุมัติแล้วและบัญชีที่ถูกปิดใช้งาน</p>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
-          <div className="hidden overflow-x-auto xl:block">
-            <table className="w-full text-sm">
-              <thead className="text-xs">
-                <tr>
-                  <th className="px-4 py-3 w-14 text-right font-medium">ลำดับ</th>
-                  <SortableTh label="ผู้ใช้งาน" sortKey="name" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <SortableTh label="บัญชี" sortKey="account" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <SortableTh label="หน่วยงาน" sortKey="facility" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <SortableTh label="สิทธิ์" sortKey="role" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <SortableTh label="สถานะ" sortKey="status" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <SortableTh label="เข้าใช้งานล่าสุด" sortKey="lastLogin" sort={usersTable.sort} onSort={usersTable.onSort} className="px-4 py-3 font-semibold" />
-                  <th className="px-4 py-3 text-right font-semibold">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {usersTable.rows.map((user, rowIndex) => (
-                  <tr key={user.id} className="hover:bg-stone-50/70">
-                    <td className="px-4 py-4 text-right tabular-nums text-[var(--muted)]">{(usersTable.start + rowIndex).toLocaleString("th-TH")}</td>
-                    <td className="px-4 py-4">
-                      <p className="font-semibold">{user.full_name}</p>
-                      <p className="mt-0.5 text-xs text-[var(--muted)]">{user.officer_position ?? "–"}</p>
-                    </td>
-                    <td className="px-4 py-4 text-[var(--muted)]">
-                      <p className="break-all">{user.email ?? "ไม่มีอีเมล"}</p>
-                      <p className="mt-0.5 font-mono text-xs">{user.username ? `@${user.username}` : "ThaiD / Google"}</p>
-                    </td>
-                    <td className="px-4 py-4 text-[var(--muted)]">
-                      {(user.role === "officer" && facilityLabel(user)) || "–"}
-                    </td>
-	                    <td className="px-4 py-4"><StatusBadge tone="info">{roleLabel(user.role)}</StatusBadge></td>
-	                    <td className="px-4 py-4">
-	                      <StatusBadge tone={activeTone(!!user.is_active)}>
-	                        {user.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน"}
-	                      </StatusBadge>
-                    </td>
-                    <td className="px-4 py-4 text-xs text-[var(--muted)]">{formatDate(user.last_login_at)}</td>
-                    <td className="px-4 py-4 text-right"><UserActions user={user} facilities={facilities} currentUserId={currentUserId} thaidLinkColumnAvailable={thaidLinkColumnAvailable} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="divide-y divide-stone-100 xl:hidden">
-            {usersTable.rows.map((user) => (
-              <article key={user.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-semibold">{user.full_name}</h3>
-                    <p className="text-sm text-[var(--muted)]">{user.officer_position ?? roleLabel(user.role)}</p>
-                  </div>
-                  <UserActions user={user} facilities={facilities} currentUserId={currentUserId} thaidLinkColumnAvailable={thaidLinkColumnAvailable} />
-                </div>
-                <div className="flex flex-wrap gap-2">
-	                  <StatusBadge tone="info">{roleLabel(user.role)}</StatusBadge>
-	                  <StatusBadge tone={activeTone(!!user.is_active)}>
-	                    {user.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน"}
-	                  </StatusBadge>
-                </div>
-                <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                  <div><dt className="text-xs text-[var(--muted)]">บัญชี</dt><dd className="break-all">{user.email ?? user.username ?? "ThaiD / Google"}</dd></div>
-                  <div><dt className="text-xs text-[var(--muted)]">เข้าใช้งานล่าสุด</dt><dd>{formatDate(user.last_login_at)}</dd></div>
-                </dl>
-              </article>
-            ))}
-          </div>
-
-          {filteredUsers.length === 0 && (
-            <EmptyState icon="search" title="ไม่พบผู้ใช้งานตามเงื่อนไข" description="ลองเปลี่ยนคำค้นหา หน่วยงาน หรือสถานะ">
-              <button type="button" onClick={() => { setQuery(""); setStatus("all"); setFacilityFilter(""); usersTable.resetPage(); }} className="secondary-action action-sm gap-2">
-                <AppIcon name="undo" size={15} />
-                ล้างตัวกรอง
-              </button>
-            </EmptyState>
-          )}
-
-          <TablePagination {...usersTable} onPage={usersTable.onPage} label="แบ่งหน้าผู้ใช้งานระบบ" className="border-t border-black/6" />
-        </div>
+        <DataTable
+          caption="ผู้ใช้งานระบบ"
+          columns={USER_COLUMNS}
+          rows={userRows}
+          numbered
+          searchPlaceholder="ค้นหาชื่อ อีเมล Username หรือ ThaiD"
+          filters={[
+            { id: "facility", label: "หน่วยงาน", searchable: true },
+            { id: "role", label: "สิทธิ์", options: (["admin", "officer", "viewer"] as const).map((role) => ({ value: roleLabel(role), label: roleLabel(role) })) },
+            { id: "status", label: "สถานะ", options: [{ value: "ใช้งานอยู่", label: "ใช้งานอยู่" }, { value: "ปิดใช้งาน", label: "ปิดใช้งาน" }] },
+          ]}
+          csvName="ผู้ใช้งานระบบ-ATACS"
+          csvHeaders={["ชื่อ-นามสกุล", "ตำแหน่ง", "Username", "หน่วยงาน", "สิทธิ์", "สถานะ", "เข้าใช้งานล่าสุด"]}
+          emptyText="ไม่พบผู้ใช้งานตามเงื่อนไข — ลองเปลี่ยนคำค้นหา หน่วยงาน หรือสถานะ"
+        />
       </section>
     </div>
   );

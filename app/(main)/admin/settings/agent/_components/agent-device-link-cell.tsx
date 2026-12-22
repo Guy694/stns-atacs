@@ -61,7 +61,7 @@ export function AgentDeviceLinkCell({
   }
 
   return (
-    <td className="px-4 py-2 align-middle">
+    <div className="min-w-44">
       {linkedAssetId ? (
         <div>
           <p className="line-clamp-2 font-medium">{linkedAssetName ?? "ผูกทะเบียนแล้ว"}</p>
@@ -163,6 +163,6 @@ export function AgentDeviceLinkCell({
           </div>
         </div>
       )}
-    </td>
+    </div>
   );
 }

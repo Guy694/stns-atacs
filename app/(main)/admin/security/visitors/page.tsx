@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { EmptyState, PageHero, SettingsBreadcrumb, SummaryCard } from "@/app/(main)/admin/_components/page-hero";
 import { TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { getCurrentUser } from "@/lib/auth";
@@ -29,6 +30,13 @@ const WINDOWS = [1, 7, 30, 90] as const;
 const WINDOW_LABEL: Record<number, string> = { 1: "24 ชั่วโมง", 7: "7 วัน", 30: "30 วัน", 90: "90 วัน" };
 const DEVICE_LABEL: Record<string, string> = { mobile: "มือถือ", tablet: "แท็บเล็ต", desktop: "คอมพิวเตอร์", other: "อื่น ๆ" };
 const n = (value: number) => value.toLocaleString("th-TH");
+
+const VISIT_COLUMNS: DataTableColumn[] = [
+  { id: "time", header: "เวลา", firstDesc: true },
+  { id: "ip", header: "IP / ตำแหน่ง", sortable: false },
+  { id: "page", header: "หน้า" },
+  { id: "user", header: "ผู้ใช้ / อุปกรณ์", label: "ผู้ใช้" },
+];
 const one = (value: string | string[] | undefined) => ((Array.isArray(value) ? value[0] : value) ?? "").trim();
 
 function readFilter(params: Record<string, string | string[] | undefined>): VisitorFilter {
@@ -103,6 +111,50 @@ export default async function VisitorsPage({ searchParams }: Props) {
       ? "ยังไม่มีตารางบันทึกผู้เข้าชม กรุณารัน database/add_visitor_access_log.sql"
       : "โหลดข้อมูลผู้เข้าชมไม่สำเร็จ กรุณารีเฟรชหน้านี้";
   }
+
+  // การเปิดหน้าล่าสุดดึงมาไม่เกิน 40 แถว (LIMIT ใน SQL) — ค้นหา/เรียงฝั่ง client; CSV ไม่มี IP
+  const visitRows: DataTableRow[] = (data?.visits ?? []).map((row) => {
+    const device = DEVICE_LABEL[row.device ?? ""] ?? row.device;
+    const deviceText = [device, row.browser].filter(Boolean).join(" · ");
+    const time = formatThaiDateTime(row.visitedAt);
+    const area = row.area === "staff" ? "หน้าเจ้าหน้าที่" : "หน้าสาธารณะ";
+    const ipCell = <IpLocation ip={row.ip} geo={data?.geo.get(row.ip)} href={hrefWith(filter, { ip: row.ip, page: undefined })} compact />;
+    const pageCell = (
+      <>
+        <span className="break-all font-mono text-xs">{row.path}</span>
+        {row.referrer && <span className="block text-[11px] text-[var(--muted)]">มาจาก {row.referrer}</span>}
+      </>
+    );
+    const userCell = (
+      <span className="text-xs">
+        {row.userName ?? <span className="text-[var(--muted)]">ผู้เยี่ยมชม</span>}
+        <span className="block text-[var(--muted)]">{deviceText}</span>
+      </span>
+    );
+    return {
+      id: row.id,
+      search: [row.path, row.referrer, row.userName ?? "ผู้เยี่ยมชม", deviceText, row.ip].filter(Boolean).join(" "),
+      filter: { area, device: device ?? "ไม่ทราบ" },
+      sort: { time: row.visitedAt, page: row.path, user: row.userName ?? "" },
+      csv: [time, area, row.path, row.referrer, row.userName ?? "ผู้เยี่ยมชม", device, row.browser],
+      cells: {
+        time: <span className="whitespace-nowrap text-xs tabular-nums text-[var(--muted)]">{time}</span>,
+        ip: ipCell,
+        page: pageCell,
+        user: userCell,
+      },
+      card: (
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">{pageCell}</div>
+            <span className="shrink-0 text-xs tabular-nums text-[var(--muted)]">{time}</span>
+          </div>
+          {ipCell}
+          {userCell}
+        </div>
+      ),
+    };
+  });
 
   const maxLocation = Math.max(1, ...(data?.locations.map((row) => row.visits) ?? [1]));
   const hasFilter = Boolean(filter.area || filter.ip || filter.loggedIn || filter.search || filter.includeBots);
@@ -277,34 +329,21 @@ export default async function VisitorsPage({ searchParams }: Props) {
             <div className="border-b border-[var(--line)] px-5 py-3">
               <h2 id="recent-heading" className="text-base font-semibold">การเปิดหน้าล่าสุด</h2>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-sm">
-                <thead className="bg-black/[0.03] text-left text-xs text-[var(--muted)]">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">เวลา</th>
-                    <th className="px-4 py-2.5 font-medium">IP / ตำแหน่ง</th>
-                    <th className="px-4 py-2.5 font-medium">หน้า</th>
-                    <th className="px-4 py-2.5 font-medium">ผู้ใช้ / อุปกรณ์</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.visits.map((row) => (
-                    <tr key={row.id} className="border-t border-[var(--line)] align-top">
-                      <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-[var(--muted)]">{formatThaiDateTime(row.visitedAt)}</td>
-                      <td className="px-4 py-2.5"><IpLocation ip={row.ip} geo={data.geo.get(row.ip)} href={hrefWith(filter, { ip: row.ip, page: undefined })} compact /></td>
-                      <td className="px-4 py-2.5">
-                        <span className="break-all font-mono text-xs">{row.path}</span>
-                        {row.referrer && <span className="block text-[11px] text-[var(--muted)]">มาจาก {row.referrer}</span>}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs">
-                        {row.userName ?? <span className="text-[var(--muted)]">ผู้เยี่ยมชม</span>}
-                        <span className="block text-[var(--muted)]">{[DEVICE_LABEL[row.device ?? ""] ?? row.device, row.browser].filter(Boolean).join(" · ")}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+          verticalAlign="top"
+              caption="การเปิดหน้าล่าสุด"
+              columns={VISIT_COLUMNS}
+              rows={visitRows}
+              searchPlaceholder="ค้นหาหน้า ผู้ใช้ อุปกรณ์ หรือ IP"
+              filters={[
+                { id: "area", label: "ส่วนของเว็บ" },
+                { id: "device", label: "อุปกรณ์" },
+              ]}
+              csvName="การเปิดหน้าล่าสุด-ATACS"
+              csvHeaders={["เวลา", "ส่วนของเว็บ", "หน้า", "มาจาก", "ผู้ใช้", "อุปกรณ์", "เบราว์เซอร์"]}
+              emptyText="ไม่พบข้อมูลตามเงื่อนไข"
+              bare
+            />
           </section>
         </>
       )}

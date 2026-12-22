@@ -1,8 +1,7 @@
 "use client";
 
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { StatusBadge, activeTone } from "@/app/_components/ui/status-badge";
-import { useTableState } from "@/app/_components/ui/use-table-state";
 import { roleLabel } from "@/lib/app-brand";
 import type { AppRole } from "@/lib/permission-definitions";
 
@@ -16,13 +15,60 @@ export type EffectivePermissionUser = {
 
 const ROLE_RANK: Record<AppRole, number> = { admin: 0, officer: 1, viewer: 2 };
 
-/** สิทธิ์ที่มีผลจริงรายผู้ใช้ — แบ่งหน้าด้วย TablePagination เหมือนรายการอื่นทั้งระบบ */
+const COLUMNS: DataTableColumn[] = [
+  { id: "name", header: "ผู้ใช้", className: "font-medium" },
+  { id: "role", header: "บทบาท" },
+  { id: "status", header: "สถานะ" },
+  { id: "allowed", header: "อนุญาต", firstDesc: true },
+  { id: "keys", header: "สิทธิ์สำคัญ", sortable: false },
+];
+
+/** สิทธิ์ที่มีผลจริงรายผู้ใช้ — ใช้ DataTable มาตรฐาน (ค้นหา ตัวกรอง เรียง แบ่งหน้า CSV) */
 export function EffectivePermissionsTable({ users, total }: { users: EffectivePermissionUser[]; total: number }) {
-  const t = useTableState(users, {
-    name: (account) => account.fullName,
-    role: (account) => ROLE_RANK[account.role],
-    status: (account) => (account.isActive ? 0 : 1),
-    allowed: (account) => account.granted.length,
+  const rows: DataTableRow[] = users.map((account) => {
+    const role = roleLabel(account.role);
+    const status = account.isActive ? "ใช้งานอยู่" : "ปิดใช้งาน";
+    const roleBadge = <StatusBadge tone="info">{roleLabel(account.role)}</StatusBadge>;
+    const statusBadge = <StatusBadge tone={activeTone(account.isActive)}>{status}</StatusBadge>;
+    const keys = (
+      <div className="flex flex-wrap gap-1.5">
+        {account.granted.slice(0, 4).map((key) => (
+          <code key={key} className="rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] text-[var(--primary-text)]">
+            {key}
+          </code>
+        ))}
+        {account.granted.length > 4 && (
+          <span className="rounded-md bg-[var(--state-neutral-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-neutral-fg)]">
+            +{account.granted.length - 4}
+          </span>
+        )}
+      </div>
+    );
+    const allowed = `${account.granted.length} / ${total}`;
+    return {
+      id: account.id,
+      search: `${account.fullName} ${role} ${status} ${account.granted.join(" ")}`,
+      filter: { role, status },
+      sort: { name: account.fullName, role: ROLE_RANK[account.role], status: account.isActive ? 0 : 1, allowed: account.granted.length },
+      csv: [account.fullName, role, status, allowed, account.granted.join(", ")],
+      cells: {
+        name: account.fullName,
+        role: roleBadge,
+        status: statusBadge,
+        allowed: <span className="font-semibold tabular-nums text-[var(--foreground)]">{allowed}</span>,
+        keys,
+      },
+      card: (
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 font-semibold leading-snug">{account.fullName}</p>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">{allowed}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">{roleBadge}{statusBadge}</div>
+          {keys}
+        </div>
+      ),
+    };
   });
 
   return (
@@ -33,52 +79,21 @@ export function EffectivePermissionsTable({ users, total }: { users: EffectivePe
           แสดงสิทธิ์ตามบทบาทปัจจุบันของผู้ใช้แต่ละบัญชี เพื่อช่วยตรวจสอบผลกระทบก่อนเปลี่ยนนโยบาย
         </p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="border-b border-black/6 text-xs text-[var(--muted)]">
-              <th className="w-14 px-4 py-3 text-right font-medium">ลำดับ</th>
-              <SortableTh label="ผู้ใช้" sortKey="name" sort={t.sort} onSort={t.onSort} className="px-4 py-3 font-medium" />
-              <SortableTh label="บทบาท" sortKey="role" sort={t.sort} onSort={t.onSort} className="px-4 py-3 font-medium" />
-              <SortableTh label="สถานะ" sortKey="status" sort={t.sort} onSort={t.onSort} className="px-4 py-3 font-medium" />
-              <SortableTh label="อนุญาต" sortKey="allowed" sort={t.sort} onSort={t.onSort} className="px-4 py-3 font-medium" />
-              <th className="px-4 py-3 text-left font-medium">สิทธิ์สำคัญ</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-black/4">
-            {t.rows.map((account, rowIndex) => (
-              <tr key={account.id}>
-                <td className="px-4 py-3 text-right tabular-nums text-[var(--muted)]">{(t.start + rowIndex).toLocaleString("th-TH")}</td>
-                <td className="px-4 py-3 font-medium">{account.fullName}</td>
-                <td className="px-4 py-3">
-                  <StatusBadge tone="info">{roleLabel(account.role)}</StatusBadge>
-                </td>
-                <td className="px-4 py-3">
-                  <StatusBadge tone={activeTone(account.isActive)}>{account.isActive ? "ใช้งานอยู่" : "ปิดใช้งาน"}</StatusBadge>
-                </td>
-                <td className="px-4 py-3 font-semibold tabular-nums text-[var(--foreground)]">
-                  {account.granted.length} / {total}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {account.granted.slice(0, 4).map((key) => (
-                      <code key={key} className="rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] text-[var(--primary-text)]">
-                        {key}
-                      </code>
-                    ))}
-                    {account.granted.length > 4 && (
-                      <span className="rounded-md bg-[var(--state-neutral-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-neutral-fg)]">
-                        +{account.granted.length - 4}
-                      </span>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <TablePagination {...t} onPage={t.onPage} label="แบ่งหน้าสิทธิ์รายผู้ใช้" className="border-t border-black/6" />
+      <DataTable
+        caption="สิทธิ์ที่มีผลจริงรายผู้ใช้"
+        columns={COLUMNS}
+        rows={rows}
+        numbered
+        searchPlaceholder="ค้นหาชื่อผู้ใช้ บทบาท หรือรหัสสิทธิ์"
+        filters={[
+          { id: "role", label: "บทบาท" },
+          { id: "status", label: "สถานะ" },
+        ]}
+        csvName="สิทธิ์รายผู้ใช้-ATACS"
+        csvHeaders={["ผู้ใช้", "บทบาท", "สถานะ", "อนุญาต", "สิทธิ์ที่ได้รับ"]}
+        emptyText="ไม่พบผู้ใช้ตามเงื่อนไข"
+        bare
+      />
     </div>
   );
 }

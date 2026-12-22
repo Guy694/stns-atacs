@@ -2,11 +2,10 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition, useId } from "react";
 
-import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { StatusBadge, activeTone } from "@/app/_components/ui/status-badge";
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { AppIcon } from "@/app/_components/ui/icon";
-import { useTableState } from "@/app/_components/ui/use-table-state";
 import { EmptyState } from "@/app/(main)/admin/_components/page-hero";
 import { facilityTypeRank, sortFacilities } from "@/lib/facility-order";
 import { createFacilityAction, toggleFacilityActiveAction, updateFacilityAction } from "../actions";
@@ -122,46 +121,38 @@ function FacilityModal({
   );
 }
 
-function FacilityRow({ f, canToggleActive, seq }: { f: FacilityAdminRow; canToggleActive: boolean; seq: number }) {
+function FacilityActions({ f, canToggleActive }: { f: FacilityAdminRow; canToggleActive: boolean }) {
   const [editOpen, setEditOpen] = useState(false);
   const [togglePending, startToggle] = useTransition();
 
   return (
     <>
-      <tr className="border-b border-black/5">
-        <td className="px-4 py-3 text-right tabular-nums text-[var(--muted)]">{seq.toLocaleString("th-TH")}</td>
-        <td className="px-4 py-3">
-          <p className="font-medium text-sm">{f.name}</p>
-          <p className="text-xs text-[var(--muted)]">{f.tambon || "–"}</p>
-        </td>
-        <td className="px-4 py-3 text-xs">{f.typecode}</td>
-        <td className="px-4 py-3 text-xs">{f.district_name}</td>
-        <td className="px-4 py-3 text-center text-xs font-medium">{f.asset_count}</td>
-        <td className="px-4 py-3">
-          <StatusBadge tone={activeTone(!!f.is_active)}>
-            {f.is_active ? "ใช้งาน" : "ปิด"}
-          </StatusBadge>
-        </td>
-        <td className="px-4 py-3 text-right">
-          <div className="inline-flex gap-2">
-            <ActionIconButton icon="pencil" tone="primary" label={`แก้ไข ${f.name}`} onClick={() => setEditOpen(true)} />
-            {canToggleActive && (
-              <ActionIconButton
-                icon={f.is_active ? "power-off" : "power-on"}
-                tone={f.is_active ? "danger" : "primary"}
-                label={f.is_active ? `ปิดใช้งาน ${f.name}` : `เปิดใช้งาน ${f.name}`}
-                aria-busy={togglePending}
-                disabled={togglePending}
-                onClick={() => startToggle(() => toggleFacilityActiveAction(f.id, !f.is_active))}
-              />
-            )}
-          </div>
-        </td>
-      </tr>
+      <div className="inline-flex gap-2">
+        <ActionIconButton icon="pencil" tone="primary" label={`แก้ไข ${f.name}`} onClick={() => setEditOpen(true)} />
+        {canToggleActive && (
+          <ActionIconButton
+            icon={f.is_active ? "power-off" : "power-on"}
+            tone={f.is_active ? "danger" : "primary"}
+            label={f.is_active ? `ปิดใช้งาน ${f.name}` : `เปิดใช้งาน ${f.name}`}
+            aria-busy={togglePending}
+            disabled={togglePending}
+            onClick={() => startToggle(() => toggleFacilityActiveAction(f.id, !f.is_active))}
+          />
+        )}
+      </div>
       {editOpen && <FacilityModal mode="edit" facility={f} onClose={() => setEditOpen(false)} />}
     </>
   );
 }
+
+const COLUMNS: DataTableColumn[] = [
+  { id: "name", header: "ชื่อหน่วยงาน" },
+  { id: "typecode", header: "ประเภท", className: "text-xs" },
+  { id: "district", header: "อำเภอ", className: "text-xs" },
+  { id: "assets", header: "ทรัพย์สิน", align: "center", firstDesc: true, className: "text-xs font-medium tabular-nums" },
+  { id: "status", header: "สถานะ" },
+  { id: "action", header: "จัดการ", align: "right", sortable: false },
+];
 
 export function FacilitiesClient({
   facilities,
@@ -173,86 +164,91 @@ export function FacilitiesClient({
   canToggleActive: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [districtFilter, setDistrictFilter] = useState("");
 
   // ลำดับเริ่มต้น: สสจ. → สสอ. → รพท. → รพช. → รพ.สต. (ก่อนผู้ใช้กดเรียงคอลัมน์)
-  const ordered = useMemo(() => sortFacilities(facilities), [facilities]);
-  const filtered = ordered.filter((f) => {
-    const q = search.toLowerCase();
-    const matchSearch = !q || f.name.toLowerCase().includes(q) || (f.tambon ?? "").toLowerCase().includes(q);
-    const matchDistrict = !districtFilter || f.district_name === districtFilter;
-    return matchSearch && matchDistrict;
-  });
-
-  const t = useTableState(filtered, {
-    name: (f) => f.name,
-    typecode: (f) => facilityTypeRank(f),
-    district: (f) => f.district_name,
-    assets: (f) => Number(f.asset_count),
-    status: (f) => (f.is_active ? 0 : 1),
-  });
+  const rows = useMemo<DataTableRow[]>(
+    () =>
+      sortFacilities(facilities).map((f) => {
+        const statusLabel = f.is_active ? "ใช้งาน" : "ปิด";
+        const statusBadge = <StatusBadge tone={activeTone(!!f.is_active)}>{statusLabel}</StatusBadge>;
+        const district = f.district_name ?? "";
+        return {
+          id: f.id,
+          search: `${f.name} ${f.tambon ?? ""} ${district} ${f.typecode}`,
+          filter: { district: district || null, typecode: f.typecode, status: statusLabel },
+          sort: { name: f.name, typecode: facilityTypeRank(f), district: district || null, assets: Number(f.asset_count), status: f.is_active ? 0 : 1 },
+          csv: [f.name, f.tambon || "–", f.typecode, district, Number(f.asset_count), statusLabel],
+          cells: {
+            name: (
+              <>
+                <p className="font-medium text-sm">{f.name}</p>
+                <p className="text-xs text-[var(--muted)]">{f.tambon || "–"}</p>
+              </>
+            ),
+            typecode: f.typecode,
+            district,
+            assets: f.asset_count,
+            status: statusBadge,
+            action: <FacilityActions f={f} canToggleActive={canToggleActive} />,
+          },
+          card: (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold leading-snug">{f.name}</p>
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
+                  {f.typecode}{district ? ` · อ.${district}` : ""}{f.tambon ? ` · ต.${f.tambon}` : ""} · ทรัพย์สิน {f.asset_count} รายการ
+                </p>
+                <div className="mt-1.5">{statusBadge}</div>
+              </div>
+              <FacilityActions f={f} canToggleActive={canToggleActive} />
+            </div>
+          ),
+        };
+      }),
+    [facilities, canToggleActive]
+  );
 
   return (
     <>
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <AppIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-          <input
-            type="search"
-            aria-label="ค้นหาชื่อหน่วยงานหรือตำบล"
-            placeholder="ค้นหาชื่อหน่วยงาน..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); t.resetPage(); }}
-            className="filter-control pl-9"
-          />
-        </div>
-        <select
-          aria-label="กรองตามอำเภอ"
-          value={districtFilter}
-          onChange={(e) => { setDistrictFilter(e.target.value); t.resetPage(); }}
-          className="filter-control is-auto"
-        >
-          <option value="">ทุกอำเภอ</option>
-          {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <span className="text-sm text-[var(--muted)]">{filtered.length.toLocaleString("th-TH")} หน่วยงาน</span>
-        {canCreate && (
-          <div className="ml-auto">
-            <button type="button" onClick={() => setCreateOpen(true)} className="primary-action">
-              <AppIcon name="plus" size={16} />
-              เพิ่มหน่วยงาน
-            </button>
+      {facilities.length === 0 ? (
+        <div className="flex flex-col gap-3">
+          {canCreate && (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setCreateOpen(true)} className="primary-action">
+                <AppIcon name="plus" size={16} />
+                เพิ่มหน่วยงาน
+              </button>
+            </div>
+          )}
+          <div className="glass-panel overflow-hidden rounded-2xl">
+            <EmptyState icon="building" title="ไม่พบหน่วยงาน" description="ยังไม่มีหน่วยงานในระบบ" />
           </div>
-        )}
-      </div>
-
-      {/* Table */}
-      <div className="glass-panel overflow-hidden rounded-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-black/6 text-xs text-[var(--muted)]">
-                <th className="w-14 px-4 py-2.5 text-right font-medium">ลำดับ</th>
-                <SortableTh label="ชื่อหน่วยงาน" sortKey="name" sort={t.sort} onSort={t.onSort} />
-                <SortableTh label="ประเภท" sortKey="typecode" sort={t.sort} onSort={t.onSort} />
-                <SortableTh label="อำเภอ" sortKey="district" sort={t.sort} onSort={t.onSort} />
-                <SortableTh label="ทรัพย์สิน" sortKey="assets" sort={t.sort} onSort={t.onSort} align="center" />
-                <SortableTh label="สถานะ" sortKey="status" sort={t.sort} onSort={t.onSort} />
-                <th className="px-4 py-2.5 text-right font-medium">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {t.rows.map((f, rowIndex) => <FacilityRow key={f.id} f={f} canToggleActive={canToggleActive} seq={t.start + rowIndex} />)}
-              {filtered.length === 0 && (
-                <tr><td colSpan={7} className="p-0"><EmptyState icon="building" title="ไม่พบหน่วยงาน" description="ลองเปลี่ยนคำค้นหาหรืออำเภอ" /></td></tr>
-              )}
-            </tbody>
-          </table>
         </div>
-        <TablePagination {...t} onPage={t.onPage} label="แบ่งหน้าหน่วยงาน" className="border-t border-black/6" />
-      </div>
+      ) : (
+        <DataTable
+          caption="รายการหน่วยงาน"
+          columns={COLUMNS}
+          rows={rows}
+          numbered
+          searchPlaceholder="ค้นหาชื่อหน่วยงาน ตำบล หรืออำเภอ"
+          filters={[
+            { id: "district", label: "อำเภอ", options: DISTRICTS.map((d) => ({ value: d, label: d })) },
+            { id: "typecode", label: "ประเภท" },
+            { id: "status", label: "สถานะ" },
+          ]}
+          csvName="หน่วยงาน-ATACS"
+          csvHeaders={["ชื่อหน่วยงาน", "ตำบล", "ประเภท", "อำเภอ", "ทรัพย์สิน", "สถานะ"]}
+          emptyText="ไม่พบหน่วยงาน — ลองเปลี่ยนคำค้นหาหรืออำเภอ"
+          toolbar={
+            canCreate ? (
+              <button type="button" onClick={() => setCreateOpen(true)} className="primary-action">
+                <AppIcon name="plus" size={16} />
+                เพิ่มหน่วยงาน
+              </button>
+            ) : undefined
+          }
+        />
+      )}
 
       {createOpen && <FacilityModal mode="create" onClose={() => setCreateOpen(false)} />}
     </>

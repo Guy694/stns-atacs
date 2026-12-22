@@ -6,6 +6,7 @@ import { AppIcon } from "@/app/_components/ui/icon";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { listFacilities } from "@/lib/assets";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
 import { fiscalYearOf } from "@/lib/asset-valuation";
@@ -21,6 +22,14 @@ const read = (params: Record<string, string | string[] | undefined>, key: string
   const value = params[key];
   return ((Array.isArray(value) ? value[0] : value) ?? "").trim();
 };
+
+const UNCOVERED_COLUMNS: DataTableColumn[] = [
+  { id: "number", header: "เลขครุภัณฑ์", className: "font-mono text-xs" },
+  { id: "name", header: "รายการ" },
+  { id: "facility", header: "หน่วยงาน" },
+  { id: "location", header: "กลุ่มงาน / ที่ตั้ง" },
+  { id: "status", header: "สถานะ" },
+];
 
 /** Which assets still on the register are not in any inspection round of the fiscal year. */
 export default async function InspectionCoveragePage({ searchParams }: Props) {
@@ -55,6 +64,35 @@ export default async function InspectionCoveragePage({ searchParams }: Props) {
     return `/inspection/coverage?${query}`;
   };
   const canCreate = user.role !== "viewer" && (await hasPermission(user.role, "inspection.create"));
+  const uncoveredRows: DataTableRow[] = uncovered.rows.map((row) => {
+    const workGroup = row.workGroupName || "ไม่ระบุกลุ่มงาน";
+    const location = [workGroup, row.locationDetail].filter(Boolean).join(" · ");
+    const statusLabel = assetStatusLabel(row.currentStatus);
+    const statusBadge = <StatusBadge tone={assetStatusTone(row.currentStatus)}>{statusLabel}</StatusBadge>;
+    const nameLink = <Link href={`/assets/${row.id}`} className="font-medium text-[var(--primary-text)] hover:underline">{row.assetName}</Link>;
+    return {
+      id: row.id,
+      search: `${row.assetNumber} ${row.assetName} ${row.facilityName} ${location}`,
+      filter: { facility: row.facilityName, workGroup, status: statusLabel },
+      sort: { number: row.assetNumber, name: row.assetName, facility: row.facilityName, location, status: statusLabel },
+      csv: [row.assetNumber, row.assetName, row.facilityName, location, statusLabel],
+      cells: {
+        number: row.assetNumber,
+        name: nameLink,
+        facility: row.facilityName,
+        location: <span className="text-[var(--muted)]">{location}</span>,
+        status: statusBadge,
+      },
+      card: (
+        <div className="min-w-0">
+          {nameLink}
+          <p className="mt-0.5 font-mono text-xs text-[var(--muted)]">{row.assetNumber}</p>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">{row.facilityName} · {location}</p>
+          <div className="mt-1.5">{statusBadge}</div>
+        </div>
+      ),
+    };
+  });
   const scopeLabel = facilityId ? selected[0]?.name : district ? `อำเภอ${district}` : "ทุกหน่วยงานในขอบเขตของคุณ";
 
   return (
@@ -113,25 +151,21 @@ export default async function InspectionCoveragePage({ searchParams }: Props) {
             <p>ครุภัณฑ์ทุกรายการอยู่ในรอบตรวจนับของปีงบประมาณ {fiscalYear} แล้ว</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-[var(--neutral-bg)] text-left text-xs text-[var(--muted)]">
-                <tr>{["ลำดับ", "เลขครุภัณฑ์", "รายการ", "หน่วยงาน", "กลุ่มงาน / ที่ตั้ง", "สถานะ"].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {uncovered.rows.map((row, rowIndex) => (
-                  <tr key={row.id}>
-                    <td className="px-4 py-2.5 tabular-nums text-[var(--muted)]">{(rowIndex + 1).toLocaleString("th-TH")}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{row.assetNumber}</td>
-                    <td className="px-4 py-2.5"><Link href={`/assets/${row.id}`} className="font-medium text-[var(--primary-text)] hover:underline">{row.assetName}</Link></td>
-                    <td className="px-4 py-2.5">{row.facilityName}</td>
-                    <td className="px-4 py-2.5 text-[var(--muted)]">{[row.workGroupName || "ไม่ระบุกลุ่มงาน", row.locationDetail].filter(Boolean).join(" · ")}</td>
-                    <td className="px-4 py-2.5"><StatusBadge tone={assetStatusTone(row.currentStatus)}>{assetStatusLabel(row.currentStatus)}</StatusBadge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="ครุภัณฑ์ที่ยังไม่อยู่ในรอบตรวจนับ"
+            bare
+            columns={UNCOVERED_COLUMNS}
+            rows={uncoveredRows}
+            numbered
+            searchPlaceholder="ค้นหาเลขครุภัณฑ์ รายการ หน่วยงาน หรือกลุ่มงาน"
+            filters={[
+              { id: "facility", label: "หน่วยงาน", searchable: true },
+              { id: "workGroup", label: "กลุ่มงาน", searchable: true },
+              { id: "status", label: "สถานะ" },
+            ]}
+            csvName={`ครุภัณฑ์ยังไม่ตรวจนับ-ปีงบ${fiscalYear}`}
+            csvHeaders={["เลขครุภัณฑ์", "รายการ", "หน่วยงาน", "กลุ่มงาน / ที่ตั้ง", "สถานะ"]}
+          />
         )}
       </section>
     </div>
