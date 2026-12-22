@@ -6,8 +6,7 @@ import { loginWithPasswordAction, registerOfficerWithPasswordAction } from "@/ap
 import { countAssets, listAllFacilitiesForSelect } from "@/lib/assets";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { AppIcon } from "@/app/_components/ui/icon";
-import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
-import { APP_NAME, APP_SCOPE, APP_TAGLINE } from "@/lib/app-brand";
+import { APP_NAME, APP_SCOPE } from "@/lib/app-brand";
 import { getCurrentUser, getPendingRegistrationClaim } from "@/lib/auth";
 import { getProviderIdLoginConfig } from "@/lib/provider-id-status";
 import { withBasePath } from "@/lib/base-path";
@@ -16,6 +15,9 @@ import { getGoogleAuthStatus } from "@/lib/google-auth";
 import { getPasswordLoginState } from "@/lib/password-login";
 import { getThaiIdStatus } from "@/lib/thaiid";
 import { SubmitButton } from "@/app/_components/ui/submit-button";
+
+/** ภาพคอลัมน์ขวาของหน้าเข้าสู่ระบบ (จอใหญ่) — เปลี่ยนเป็นภาพหน่วยบริการเมื่อได้ภาพจริง */
+const AUTH_PANEL_IMAGE = "/backdrops/it-storage.webp";
 
 type LoginPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -58,77 +60,29 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const showTestCredentials = process.env.NODE_ENV !== "production" && process.env.SHOW_TEST_ACCOUNTS === "1";
 
   return (
-    <div className="min-h-screen flex" style={{ background: "var(--background)" }}>
+    <div data-auth-layout className="relative isolate flex min-h-screen flex-col items-center justify-center px-3 py-6 sm:px-6 lg:px-10 lg:py-12">
+      {/* แบบเดียวกับ stn-pc-qas: พื้นหลังไล่สีเต็มจอ + การ์ดขาวใบใหญ่ มุมโค้งใหญ่บนซ้าย/ล่างขวา
+          ซ้าย = ฟอร์ม · ขวา = ภาพจางเข้าหาฟอร์ม (เฉพาะจอใหญ่) */}
+      <div aria-hidden="true" className="atacs-auth-backdrop" />
 
-      {/* ── Left panel (decorative) ─────────────────────────────────── */}
-      {/* Full-bleed photo under a solid brand-blue veil: white text stays above 7:1 everywhere on the panel. */}
-      <div className="hidden lg:flex flex-col justify-between w-[46%] p-12 relative isolate overflow-hidden bg-[#0f3f6b]">
-        <PhotoBackdrop image="it-storage" opacity="opacity-60" fade="none" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[#0f3f6b]/80" />
-
-        {/* Logo area */}
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-16 h-16 rounded-2xl bg-[var(--accent)]/20 flex items-center justify-center text-lg">
-              <Image src={withBasePath("/logo.png")} alt="ATACS Satun Logo" width={48} height={48} className="h-12 w-12 object-contain" />
-            </div>
+      <div
+        data-auth-card
+        className="grid w-full max-w-[1240px] overflow-hidden rounded-tl-[48px] rounded-tr-xl rounded-br-[48px] rounded-bl-xl bg-white shadow-[0_24px_60px_-24px_rgba(15,63,107,0.38)] ring-1 ring-black/5 sm:rounded-tl-[72px] sm:rounded-br-[72px] lg:min-h-[640px] lg:grid-cols-2 lg:rounded-tl-[100px] lg:rounded-br-[100px]"
+      >
+      {/* ── คอลัมน์ฟอร์ม ─────────────────────────────────────────────── */}
+      <main id="main" className="flex flex-col px-5 py-7 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Image src={withBasePath("/logo.png")} alt="ATACS Satun Logo" width={48} height={48} className="h-12 w-12 object-contain" />
             <div>
-              <p className="text-white font-bold text-lg leading-tight">ATACS</p>
-              <p className="text-sky-100 text-xs">{APP_TAGLINE}</p>
+              <p className="font-bold leading-tight" style={{ color: "var(--foreground)" }}>ATACS Satun</p>
+              <p className="text-xs" style={{ color: "var(--muted)" }}>{APP_NAME} · {APP_SCOPE}</p>
             </div>
           </div>
-          <h2 className="text-white text-6xl font-bold leading-snug">
-            ระบบทะเบียน<br />ทรัพย์สินและครุภัณฑ์<br />จังหวัดสตูล
-          </h2>
-          <p className="text-sky-100 mt-4 text-sm leading-7">
-            สำนักงานสาธารณสุขจังหวัดสตูล
-          </p>
-     
+          <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-medium text-[var(--accent-strong)] underline underline-offset-4 lg:hidden">หน้าแรก</Link>
         </div>
 
-        {/* Stats strip */}
-        {loginStats && (
-        <div className="relative z-10 grid grid-cols-3 gap-4">
-          {[
-            { label: "หน่วยบริการ", value: loginStats.facilities },
-            { label: "ทรัพย์สิน", value: loginStats.assets },
-            { label: "อำเภอ", value: loginStats.districts },
-          ].map((s) => (
-            <div key={s.label} className="rounded-2xl border border-white/15 bg-[#0b3357]/70 p-4 text-center">
-              <p className="text-white text-2xl font-bold">{s.value}</p>
-              <p className="text-sky-100 text-xs mt-0.5">{s.label}</p>
-            </div>
-          ))}
-        </div>
-        )}
-
-        {/* Bottom link */}
-        {/* <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-2 text-sky-100 hover:text-white transition text-sm">
-            <span>←</span> ดูหน้าข้อมูลสาธารณะ
-          </Link>
-        </div> */}
-      </div>
-
-      {/* ── Right panel (form) ──────────────────────────────────────── */}
-      <div className="relative isolate flex-1 flex flex-col items-center justify-center overflow-hidden px-6 py-10 sm:px-12">
-        {/* Phones and tablets have no photo panel: a faint strip of the same photo behind the logo only. */}
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-56 overflow-hidden lg:hidden">
-          <PhotoBackdrop image="it-storage" opacity="opacity-[0.14]" fade="bottom" />
-        </div>
-
-        {/* Mobile logo */}
-        <div className="lg:hidden flex items-center gap-3 mb-8">
-          <div className="w-20 h-20 rounded-2xl bg-[var(--accent)]/20 flex items-center justify-center text-lg">
-            <Image src={withBasePath("/logo.png")} alt="ATACS Satun Logo" width={56} height={56} className="h-14 w-14 object-contain" />
-          </div>
-          <div>
-            <p className="font-bold" style={{ color: "var(--foreground)" }}>ATACS Satun</p>
-            <p className="text-xs" style={{ color: "var(--muted)" }}>{APP_NAME} · {APP_SCOPE}</p>
-          </div>
-        </div>
-
-        <div className="w-full max-w-md">
+        <div data-auth-form className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center">
           {/* Heading */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold" style={{ color: "var(--foreground)" }}>
@@ -154,12 +108,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           )}
 
           {/* Card */}
-          <div className="rounded-3xl p-7 space-y-5"
-            style={{
-              background: "white",
-              border: "1px solid var(--line)",
-              boxShadow: "0 20px 60px rgba(22,135,217,0.12)",
-            }}>
+          <div className="space-y-5">
 
             {isOfficerRegistration ? (
               <>
@@ -323,12 +272,54 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 {providerIdClaim ? (
                   <div className="space-y-2 rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
                     <p className="font-semibold">ยืนยัน Provider ID ของ {providerIdClaim.displayName} แล้ว แต่ยังไม่ได้ผูกกับบัญชี ATACS</p>
-                    <p>มีบัญชีอยู่แล้ว: เข้าสู่ระบบด้วยวิธีเดิมด้านล่าง 1 ครั้ง ระบบจะผูก Provider ID ให้ (ชื่อ-นามสกุลต้องตรงกับบัญชี)</p>
+                    <p><b>มีบัญชีอยู่แล้วไม่ต้องลงทะเบียนใหม่</b> — กด ThaiD หรือกรอกชื่อผู้ใช้ด้านล่าง 1 ครั้งภายใน 10 นาที ระบบจะผูก Provider ID กับบัญชีเดิมให้ (ชื่อ-นามสกุลต้องตรงกับบัญชี) ครั้งต่อไปกด Provider ID ได้ทันที</p>
                     <Link href="/register" className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline">
                       <AppIcon name="user" className="h-4 w-4" /> ยังไม่มีบัญชี — ลงทะเบียนด้วย Provider ID
                     </Link>
                   </div>
                 ) : null}
+                {hasAltLogin ? (
+                  <div className="space-y-3">
+                    {providerIdEnabled ? (
+                      <a
+                        href={withBasePath(`/api/auth/provider-id/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
+                        aria-label="เข้าสู่ระบบด้วย Provider ID"
+                        title="เข้าสู่ระบบด้วย Provider ID"
+                        style={{ backgroundImage: `url(${withBasePath("/provider-id-logo.webp")})` }}
+                        className="block h-14 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white bg-contain bg-center bg-no-repeat transition-[background-color,box-shadow] duration-200 hover:bg-[var(--primary-soft)] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                      >
+                        <span className="sr-only">เข้าสู่ระบบด้วย Provider ID</span>
+                      </a>
+                    ) : null}
+
+                    {/* ThaiD button */}
+                    {thaiIdStatus.enabled ? (
+                      <Link
+                        href={`/login?thaid=1${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`}
+                        className="flex items-center justify-center gap-2 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white py-3 text-sm font-bold text-[var(--accent-strong)] transition-colors duration-200 hover:bg-[var(--primary-soft)]"
+                      >
+                        <Image src={withBasePath("/thaid.png")} alt="ThaiD" width={32} height={32} className="h-8 w-8 rounded-full" /> เข้าสู่ระบบด้วย ThaiD
+                      </Link>
+                    ) : null}
+
+                    {googleAuthStatus.enabled ? (
+                      <a
+                        href={withBasePath(`/api/auth/google/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
+                        className="flex items-center justify-center gap-3 w-full rounded-2xl border border-stone-300 bg-white py-3 text-sm font-bold text-stone-700 transition-colors duration-200 hover:bg-stone-50"
+                      >
+                        <span className="text-lg font-bold text-blue-600">G</span>
+                        เข้าสู่ระบบด้วย Gmail
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {hasAltLogin && passwordMode !== "off" ? (
+                  <div className="flex items-center gap-3 text-xs" style={{ color: "var(--muted)" }}>
+                    <span className="h-px flex-1" style={{ background: "var(--line)" }} /> หรือใช้ชื่อผู้ใช้และรหัสผ่าน <span className="h-px flex-1" style={{ background: "var(--line)" }} />
+                  </div>
+                ) : null}
+
                 {passwordMode === "admin-only" && (
                   <p className="rounded-2xl border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-4 py-3 text-sm text-[var(--state-info-fg)]">
                     เจ้าหน้าที่กรุณาเข้าสู่ระบบด้วย ThaiD{googleAuthStatus.enabled ? " หรือ Google" : ""}{providerIdEnabled ? " หรือ Provider ID" : ""} — Username/Password ใช้ได้เฉพาะผู้ดูแลระบบ
@@ -388,48 +379,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   </div>
                 ) : null}
 
-                {hasAltLogin ? (
-                  <>
-                    {/* Divider */}
-                    <div className={`flex items-center gap-3 ${passwordMode === "off" ? "hidden" : ""}`}>
-                      <div className="flex-1 h-px" style={{ background: "var(--line)" }} />
-                      <span className="text-xs" style={{ color: "var(--muted)" }}>หรือ</span>
-                      <div className="flex-1 h-px" style={{ background: "var(--line)" }} />
-                    </div>
-
-                    {providerIdEnabled ? (
-                      <a
-                        href={withBasePath(`/api/auth/provider-id/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
-                        aria-label="เข้าสู่ระบบด้วย Provider ID"
-                        title="เข้าสู่ระบบด้วย Provider ID"
-                        style={{ backgroundImage: `url(${withBasePath("/provider-id-logo.webp")})` }}
-                        className="block h-14 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white bg-contain bg-center bg-no-repeat transition-[background-color,box-shadow] duration-200 hover:bg-[var(--primary-soft)] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-                      >
-                        <span className="sr-only">เข้าสู่ระบบด้วย Provider ID</span>
-                      </a>
-                    ) : null}
-
-                    {/* ThaiD button */}
-                    {thaiIdStatus.enabled ? (
-                      <Link
-                        href={`/login?thaid=1${nextPath !== "/" ? `&next=${encodeURIComponent(nextPath)}` : ""}`}
-                        className="flex items-center justify-center gap-2 w-full rounded-2xl border border-[var(--primary-soft-strong)] bg-white py-3 text-sm font-bold text-[var(--accent-strong)] transition-colors duration-200 hover:bg-[var(--primary-soft)]"
-                      >
-                        <Image src={withBasePath("/thaid.png")} alt="ThaiD" width={32} height={32} className="h-8 w-8 rounded-full" /> เข้าสู่ระบบด้วย ThaiD
-                      </Link>
-                    ) : null}
-
-                    {googleAuthStatus.enabled ? (
-                      <a
-                        href={withBasePath(`/api/auth/google/authorize/${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`)}
-                        className="flex items-center justify-center gap-3 w-full rounded-2xl border border-stone-300 bg-white py-3 text-sm font-bold text-stone-700 transition-colors duration-200 hover:bg-stone-50"
-                      >
-                        <span className="text-lg font-bold text-blue-600">G</span>
-                        เข้าสู่ระบบด้วย Gmail
-                      </a>
-                    ) : null}
-                  </>
-                ) : null}
 
                 {/* <p className="text-xs text-center" style={{ color: "var(--muted)" }}>
                   หากอีเมล Google ยังไม่มีในระบบ ระบบจะพาไปลงทะเบียนและรอแอดมินอนุมัติ
@@ -452,6 +401,40 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             </Link>
           </div>
         </div>
+      </main>
+
+      {/* ── คอลัมน์ภาพ (จอใหญ่) — ภาพจางเข้าหาฟอร์มด้วย gradient สีขาว ─────────── */}
+      <aside className="relative isolate hidden overflow-hidden lg:flex lg:flex-col lg:justify-start lg:p-12 lg:pl-16">
+        <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: `url(${withBasePath(AUTH_PANEL_IMAGE)})` }} />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#fff_0%,rgba(255,255,255,0.92)_22%,rgba(255,255,255,0.35)_60%,rgba(255,255,255,0)_100%),linear-gradient(180deg,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.55)_45%,rgba(255,255,255,0)_75%)]" />
+        <p className="inline-flex w-fit items-center rounded-full bg-[#0f3f6b] px-4 py-1.5 text-sm font-medium text-white shadow-sm">สำนักงานสาธารณสุขจังหวัดสตูล</p>
+        <h2 className="mt-4 max-w-lg text-[2rem] font-semibold leading-snug text-[#0f3f6b]">
+          ระบบทะเบียนทรัพย์สินและครุภัณฑ์
+          <br />
+          จังหวัดสตูล (ATACS)
+        </h2>
+        <ul className="mt-6 max-w-md space-y-3 text-[0.95rem]" style={{ color: "var(--foreground)" }}>
+          <li className="flex gap-3"><AppIcon name="clipboard-check" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-strong)]" />ทะเบียนครุภัณฑ์ ตรวจนับ ซ่อม โอนย้าย และจำหน่ายในที่เดียว</li>
+          <li className="flex gap-3"><AppIcon name="file-text" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-strong)]" />รายงานค่าเสื่อมราคาและรายงานประจำเดือน Excel / PDF</li>
+          <li className="flex gap-3"><AppIcon name="shield" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-strong)]" />ยืนยันตัวตนด้วย Provider ID / ThaiD และบันทึกการเข้าใช้งานเพื่อความปลอดภัย</li>
+        </ul>
+        {/* Stats strip */}
+        {loginStats && (
+        <div className="mt-auto grid max-w-md grid-cols-3 gap-3">
+          {[
+            { label: "หน่วยบริการ", value: loginStats.facilities },
+            { label: "ทรัพย์สิน", value: loginStats.assets },
+            { label: "อำเภอ", value: loginStats.districts },
+          ].map((s) => (
+            <div key={s.label} className="rounded-2xl bg-white/85 p-3 text-center shadow-sm ring-1 ring-black/5 backdrop-blur">
+              <p className="text-2xl font-bold text-[#0f3f6b]">{s.value}</p>
+              <p className="mt-0.5 text-xs text-[#33536f]">{s.label}</p>
+            </div>
+          ))}
+        </div>
+        )}
+
+      </aside>
       </div>
     </div>
   );
