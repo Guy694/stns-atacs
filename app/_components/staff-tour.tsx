@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { STAFF_TOUR_START_PARAM, resumeStaffTourIndex, tourPathMatches, tourStorageKey, type StaffTour } from "@/lib/help/staff-tour";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { tourButtonLabels, tourCardPlacement, tourSpotlight, type TourRect } from "@/lib/help/tour-placement";
 
 const AUDIENCE_LABEL: Record<StaffTour["audience"], string> = {
   provincial: "สำหรับเจ้าหน้าที่ สสจ.",
@@ -14,17 +15,16 @@ const AUDIENCE_LABEL: Record<StaffTour["audience"], string> = {
   viewer: "สำหรับผู้ดูข้อมูล",
 };
 
-type Highlight = { left: number; top: number; width: number; height: number };
 
 export function StaffTourRunner({ userId, tour }: { userId: number; tour: StaffTour }) {
   const pathname = usePathname();
   const router = useRouter();
   const key = tourStorageKey(userId, tour.audience);
   const [index, setIndex] = useState<number | null>(null);
-  const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const [target, setTarget] = useState<TourRect | null>(null);
+  const [viewport, setViewport] = useState({ width: 1440, height: 900 });
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const dismissed = useRef(false);
-  const panelRef = useRef<HTMLElement>(null);
   const [pending, startNavigation] = useTransition();
   const progressKey = `${key}:in-progress`;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -70,19 +70,24 @@ export function StaffTourRunner({ userId, tour }: { userId: number; tour: StaffT
     if (step) heading.current?.focus({ preventScroll: true });
   }, [step]);
 
+  // ติดตามตำแหน่งเป้าหมายของขั้นนี้ (เนื้อหาหน้าอาจโหลดตามมาหลังเปลี่ยนหน้า) และเลื่อนให้อยู่กลางจอครั้งเดียว
   useEffect(() => {
+    let scrolled = false;
     const update = () => {
-      const target = step && arrived ? [...document.querySelectorAll<HTMLElement>(`[data-staff-tour="${step.target}"]`)].find((el) => el.getClientRects().length > 0) : null;
-      const rect = target?.getBoundingClientRect();
-      const panel = panelRef.current?.getBoundingClientRect();
-      if (!rect || !panel || rect.top < 4 || rect.bottom + 8 > panel.top || rect.left < 4 || rect.right > window.innerWidth - 4) {
-        setHighlight(null);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      const element = step && arrived ? [...document.querySelectorAll<HTMLElement>(`[data-staff-tour="${step.target}"]`)].find((el) => el.getClientRects().length > 0) : null;
+      if (!element) {
+        setTarget(null);
         return;
       }
-      setHighlight({ left: rect.left - 4, top: rect.top - 4, width: rect.width + 8, height: rect.height + 8 });
+      if (!scrolled) {
+        scrolled = true;
+        element.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+      const rect = element.getBoundingClientRect();
+      setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height, bottom: rect.bottom });
     };
     const frame = requestAnimationFrame(update);
-    // Route content can stream in after pathname updates.
     const observer = new MutationObserver(update);
     if (open) observer.observe(document.querySelector("main") ?? document.body, { childList: true, subtree: true });
     window.addEventListener("resize", update);
@@ -109,38 +114,86 @@ export function StaffTourRunner({ userId, tour }: { userId: number; tour: StaffT
     if (!tourPathMatches(pathname, destination)) startNavigation(() => router.push(destination));
   }
 
+  // Esc ปิดคำแนะนำ (ฟังทั้งหน้า เพราะผู้ใช้อาจกำลังใช้งานหน้าจริงอยู่)
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open], .swal2-container")) return;
+      dismissed.current = true;
+      try { window.sessionStorage.removeItem(progressKey); } catch { /* Optional resume. */ }
+      try { window.localStorage.setItem(key, "seen"); } catch { /* Manual replay remains available. */ }
+      setIndex(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, key, progressKey]);
+
   const last = index === tour.steps.length - 1;
+  if (!step || index === null) return null;
+  const spot = tourSpotlight(target, viewport.width, viewport.height);
+  const card = tourCardPlacement(target, viewport.width, viewport.height);
+  const labels = tourButtonLabels(index, tour.steps.length);
+
+  // แบบเดียวกับ stn-pc-qas: พื้นมืดพร้อมช่องไฮไลต์เป้าหมาย + การ์ดใต้/เหนือเป้าหมาย
+  // พื้นมืดไม่รับคลิก ผู้ใช้จึงลองใช้งานหน้าจริงได้ระหว่างอ่านคำแนะนำ
   return (
-    <aside
-      hidden={!open}
-      ref={panelRef}
-      aria-labelledby="staff-tour-title"
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(); } }}
-      className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md overflow-visible rounded-xl border border-[var(--line)] bg-white p-0 text-[var(--foreground)] shadow-[0_12px_36px_#10294340] sm:left-auto sm:right-6 sm:w-[28rem]"
-    >
-      {step && index !== null && (
-        <>
-          {arrived && highlight && <span aria-hidden="true" data-staff-tour-highlight="true" className="pointer-events-none fixed rounded-lg border-2 border-[var(--primary)] bg-white/10 ring-2 ring-white" style={highlight} />}
-          <div className="max-h-[50dvh] overflow-y-auto p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-3 text-xs font-semibold text-[var(--primary-text)]">
-              <span>แนะนำการใช้งาน{AUDIENCE_LABEL[tour.audience]}</span>
-              <span className="shrink-0 tabular-nums">{index + 1} / {tour.steps.length}</span>
-            </div>
-            <h2 ref={heading} tabIndex={-1} id="staff-tour-title" className="mt-2 text-lg font-semibold focus:outline-none">{step.title}</h2>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6 text-[var(--muted)]">
-              {step.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}
-            </ol>
-            {!arrived && <p role="status" className="mt-2 text-xs text-[var(--muted)]">{pending ? "กำลังเปิดหน้า…" : "หากหน้านี้เปิดไม่ได้ ยังอ่านขั้นตอนและไปต่อได้"}</p>}
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] pt-3">
-              <button type="button" onClick={finish} className="secondary-action mr-auto">ข้าม</button>
-              {index > 0 && <button type="button" onClick={() => go(index - 1)} disabled={pending} className="secondary-action disabled:opacity-50">ย้อนกลับ</button>}
-              <button type="button" onClick={() => last ? finish() : go(index + 1)} disabled={pending} className="primary-action gap-2 disabled:opacity-50">
-                {last ? "เสร็จสิ้น" : "ถัดไป"}<AppIcon name={last ? "check" : "arrow-right"} size={16} />
-              </button>
-            </div>
-          </div>
-        </>
+    <div className="pointer-events-none fixed inset-0 z-[60]" aria-live="polite">
+      {spot ? (
+        <div
+          aria-hidden="true"
+          data-staff-tour-highlight="true"
+          className="fixed rounded-xl ring-2 ring-[var(--brand-green)] transition-[top,left,width,height] duration-200"
+          style={{ ...spot, boxShadow: "0 0 0 9999px rgba(15, 23, 42, 0.55)" }}
+        />
+      ) : (
+        <div aria-hidden="true" className="fixed inset-0 bg-slate-900/55" />
       )}
-    </aside>
+
+      <section
+        role="dialog"
+        aria-labelledby="staff-tour-title"
+        className="pointer-events-auto fixed max-h-[70dvh] overflow-y-auto rounded-2xl border border-[var(--line)] bg-white p-4 text-[var(--foreground)] shadow-[0_18px_48px_rgba(15,23,42,0.28)] sm:p-5"
+        style={card}
+      >
+        <div className="flex items-start gap-3">
+          <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)]">
+            <AppIcon name="info" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium tabular-nums text-[var(--muted)]">
+              ขั้นที่ {index + 1} จาก {tour.steps.length} · {AUDIENCE_LABEL[tour.audience]}
+            </p>
+            <h2 ref={heading} tabIndex={-1} id="staff-tour-title" className="mt-0.5 text-base font-semibold text-[var(--primary-text)] focus:outline-none">{step.title}</h2>
+          </div>
+          <button type="button" onClick={finish} aria-label="ปิดแนะนำการใช้งาน" className="-mr-2 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--neutral-bg)] hover:text-[var(--foreground)]">
+            <AppIcon name="close" className="h-5 w-5" />
+          </button>
+        </div>
+
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-[0.95rem] leading-relaxed">
+          {step.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}
+        </ol>
+        {!arrived && <p role="status" className="mt-2 text-xs text-[var(--muted)]">{pending ? "กำลังเปิดหน้า…" : "หากหน้านี้เปิดไม่ได้ ยังอ่านขั้นตอนและไปต่อได้"}</p>}
+
+        <div className="mt-3 flex gap-1" aria-hidden="true">
+          {tour.steps.map((item, i) => (
+            <span key={`${item.href}:${i}`} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-[var(--brand-green)]" : "bg-[var(--neutral-bg)]"}`} />
+          ))}
+        </div>
+
+        <div className="mt-4 flex items-center gap-2">
+          {index === 0 ? (
+            <button type="button" onClick={finish} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--neutral-bg)] hover:text-[var(--foreground)]">{labels.secondary}</button>
+          ) : (
+            <button type="button" onClick={() => go(index - 1)} disabled={pending} className="secondary-action gap-1 disabled:opacity-50">
+              <AppIcon name="chevron-left" size={16} /> {labels.secondary}
+            </button>
+          )}
+          <button type="button" onClick={() => last ? finish() : go(index + 1)} disabled={pending} className="primary-action ml-auto gap-1 disabled:opacity-50">
+            {labels.primary}{!last && <AppIcon name="chevron-right" size={16} />}
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
