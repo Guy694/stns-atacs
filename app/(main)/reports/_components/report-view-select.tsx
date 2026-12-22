@@ -28,7 +28,7 @@ export function ReportViewSelect({ view, fiscalYear, currentFiscalYear }: Props)
           <optgroup key={group.label} label={group.label}>
             {group.views.map((v) => (
               <option key={v.key} value={v.key}>
-                {v.label}
+                {v.title}
               </option>
             ))}
           </optgroup>
