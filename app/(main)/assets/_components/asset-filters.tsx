@@ -54,6 +54,10 @@ export function AssetFilters({ values, resetHref, subtypes, deviceTypes, facilit
   // FacilitySelect sorts สสจ. → สสอ. → รพท. → รพช. → รพ.สต. itself and adds a search box.
   const facilityOptions = availableFacilities?.map(item => ({ id: item.id, name: item.facility_name, typecode: item.typecode, districtName: item.district_name }));
   const facilityInputId = `${useId()}-facility`;
+  // M1: มือถือแสดงแค่ช่องค้นหา ตัวกรองอื่นอยู่หลังปุ่ม "ตัวกรอง (n)" (จอใหญ่แสดงเสมอ)
+  const filterCount = activeCount - (values.search ? 1 : 0);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileHidden = mobileOpen ? "" : "max-lg:hidden";
   const availableWorkGroups = workGroups.filter(item => !facility || String(item.facilityId) === facility);
   const mainGrid = facilities
     ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto]"
@@ -63,23 +67,26 @@ export function AssetFilters({ values, resetHref, subtypes, deviceTypes, facilit
     {columnSort && <input type="hidden" name="dir" value={columnSort.dir} />}
     <div className={`grid grid-cols-2 gap-2 lg:items-end ${mainGrid}`}>
       <label className={`${label} col-span-2 lg:col-span-1`}>คำค้นหา<input className={control} type="search" name="search" defaultValue={text("search")} placeholder="ชื่อ เลขทะเบียน หรือ Serial Number" /></label>
-      <label className={label}>สถานะ<select aria-label="สถานะ" className={control} name="status" defaultValue={text("status")}><option value="">ทุกสถานะ</option><option value="Active">พร้อมใช้งาน</option><option value="Broken">ชำรุด</option><option value="Inactive">ไม่ใช้งาน</option><option value="Disposed">จำหน่ายแล้ว</option><option value="Lost">สูญหาย</option></select></label>
-      <label className={label}>ประเภททรัพย์สิน<select aria-label="ประเภททรัพย์สิน" className={control} name="assetClass" value={assetClass} onChange={event => { setAssetClass(event.target.value); setSubtype(""); setDeviceType(""); setGroup(""); }}>
+      <label className={`${label} ${mobileHidden}`}>สถานะ<select aria-label="สถานะ" className={control} name="status" defaultValue={text("status")}><option value="">ทุกสถานะ</option><option value="Active">พร้อมใช้งาน</option><option value="Broken">ชำรุด</option><option value="Inactive">ไม่ใช้งาน</option><option value="Disposed">จำหน่ายแล้ว</option><option value="Lost">สูญหาย</option></select></label>
+      <label className={`${label} ${mobileHidden}`}>ประเภททรัพย์สิน<select aria-label="ประเภททรัพย์สิน" className={control} name="assetClass" value={assetClass} onChange={event => { setAssetClass(event.target.value); setSubtype(""); setDeviceType(""); setGroup(""); }}>
         <option value="">ทุกประเภท</option>
         <optgroup label="20 ประเภทตามเอกสาร">{ASSET_CREATE_CLASS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.categoryId}. {option.label}</option>)}</optgroup>
         <optgroup label="กลุ่มเดิมที่ยังไม่ได้จำแนก">{ASSET_CLASS_OPTIONS.filter(option => !option.categoryId).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
       </select></label>
-      {facilityOptions && <div className={`${label} col-span-2 lg:col-span-1`}>
+      {facilityOptions && <div className={`${label} col-span-2 lg:col-span-1 ${mobileHidden}`}>
         {/* A <div>, not a <label>: a wrapping label would re-open the list when an option is clicked. */}
         <label htmlFor={facilityInputId}>หน่วยงาน</label>
         <FacilitySelect id={facilityInputId} className="mt-1" name="facility" facilities={facilityOptions} value={facility} emptyLabel="ทุกหน่วยงาน" aria-label="หน่วยงาน" onChange={value => { setFacility(value); setWorkGroup(""); }} />
       </div>}
       <div className="col-span-2 flex items-center gap-2 lg:col-span-1">
+        <button type="button" onClick={() => setMobileOpen(value => !value)} aria-expanded={mobileOpen} className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[0.625rem] border border-[var(--line)] bg-white px-3 text-[0.8125rem] font-semibold text-[var(--primary-text)] lg:hidden">
+          <AppIcon name="filter" size={16} aria-hidden="true" />ตัวกรอง{filterCount > 0 ? ` (${filterCount})` : ""}
+        </button>
         <button type="submit" className="filter-button min-h-11 flex-1 whitespace-nowrap bg-[var(--accent-strong)] px-5 text-white hover:bg-[var(--primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] lg:min-h-9 lg:flex-none"><AppIcon name="search" size={16} aria-hidden="true" />ค้นหา</button>
         {activeCount > 0 && <a href={resetUrl} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap px-2 text-xs text-[var(--primary-text)] underline underline-offset-4 lg:min-h-9"><AppIcon name="undo" size={14} aria-hidden="true" />ล้างตัวกรอง ({activeCount})</a>}
       </div>
     </div>
-    <details className="group/more" open={advancedCount > 0 || (paginate && Boolean(values.perPage))}>
+    <details className={`group/more ${mobileHidden}`} open={advancedCount > 0 || (paginate && Boolean(values.perPage))}>
       <summary className="inline-flex min-h-9 w-fit cursor-pointer list-none items-center gap-1.5 py-1 text-xs font-medium text-[var(--primary-text)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] [&::-webkit-details-marker]:hidden">
         <AppIcon name="filter" size={14} aria-hidden="true" />ตัวกรองเพิ่มเติม<span className="md:hidden">และการเรียงลำดับ</span>{advancedCount > 0 ? ` · ใช้อยู่ ${advancedCount} เงื่อนไข` : ""}
         <AppIcon name="chevron-down" size={14} aria-hidden="true" className="transition-transform duration-200 group-open/more:rotate-180" />

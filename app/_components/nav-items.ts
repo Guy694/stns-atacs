@@ -1,5 +1,5 @@
 import type { IconName } from "@/app/_components/ui/icon";
-import { APP_MENU_ITEMS, type AppMenuGroupKey } from "@/lib/menu";
+import { APP_MENU_GROUPS, APP_MENU_ITEMS, type AppMenuGroupKey } from "@/lib/menu";
 
 /**
  * Menu rules shared by the sidebar (desktop + mobile drawer) and the mobile bottom bar,
@@ -91,4 +91,20 @@ function matchesPath(item: NavItem, pathname: string) {
 /** Only the most specific matching item is active (/admin/settings/work-groups must not also light up /admin/settings). */
 export function activeHrefFor(items: NavItem[], pathname: string) {
   return items.filter((item) => matchesPath(item, pathname)).sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+}
+
+/** หน้าที่ไม่อยู่ในเมนูซ้าย แต่ควรมีชื่อบนแถบบน */
+const EXTRA_HEADINGS: Array<{ href: string; section: string; title: string }> = [
+  { href: "/profile", section: "บัญชีของฉัน", title: "โปรไฟล์ของฉัน" },
+  { href: "/facilities", section: "เมนูหลัก", title: "หน่วยงาน" },
+  { href: "/public", section: "ข้อมูลสาธารณะ", title: "หน้าข้อมูลสาธารณะ" },
+];
+
+/** หัวแถบบน: "กลุ่มเมนู › ชื่อหน้า" จากเมนูที่ตรงที่สุด (null เมื่อไม่รู้จักหน้า) */
+export function pageHeading(items: NavItem[], pathname: string): { section: string; title: string } | null {
+  const href = activeHrefFor(items, pathname);
+  const item = href ? items.find((candidate) => candidate.href === href) : undefined;
+  if (item) return { section: APP_MENU_GROUPS.find((group) => group.key === item.group)?.label ?? "", title: item.label };
+  const extra = EXTRA_HEADINGS.find((entry) => pathMatches(pathname, entry.href));
+  return extra ? { section: extra.section, title: extra.title } : null;
 }

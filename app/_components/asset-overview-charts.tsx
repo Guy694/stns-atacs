@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { DASHBOARD_STATUSES, type DashboardSummary } from "@/lib/dashboard-summary";
 import { baht, hrefWith, numberFormat, percent, Tip } from "@/app/_components/overview-format";
-import { AppIcon } from "@/app/_components/ui/icon";
+import { AppIcon, type IconName } from "@/app/_components/ui/icon";
 import { PhotoBackdrop, type BackdropImage } from "@/app/_components/ui/photo-backdrop";
 
 export { baht, compactBaht, hrefWith, numberFormat, percent } from "@/app/_components/overview-format";
@@ -30,7 +30,13 @@ export function Panel({ id, title, subtitle, children, action }: { id: string; t
   );
 }
 
-export function StatTile({ label, value, unit, detail, href, backdrop }: {
+const STAT_TONES = {
+  primary: { bar: "bg-[var(--primary)]", bubble: "bg-[var(--primary-soft)] text-[var(--primary-text)]", fill: "bg-[var(--primary)]" },
+  success: { bar: "bg-[#1f8a3b]", bubble: "bg-emerald-50 text-[#006300]", fill: "bg-[#1f8a3b]" },
+  amber: { bar: "bg-amber-500", bubble: "bg-amber-50 text-amber-800", fill: "bg-amber-500" },
+} as const;
+
+export function StatTile({ label, value, unit, detail, href, backdrop, icon, tone = "primary", progress }: {
   label: string;
   value: string;
   unit: string;
@@ -38,19 +44,38 @@ export function StatTile({ label, value, unit, detail, href, backdrop }: {
   href?: string;
   /** Faint photo on the right side of the card (number-summary cards only). */
   backdrop?: BackdropImage;
+  /** D1: ไอคอนประจำการ์ดและแถบสีด้านบน ทำให้ตัวเลขหลักเด่นกว่าการ์ดทั่วไป */
+  icon?: IconName;
+  tone?: keyof typeof STAT_TONES;
+  /** 0–1: แถบความคืบหน้าใต้ตัวเลข (เช่น อัตราพร้อมใช้งาน) */
+  progress?: number;
 }) {
+  const colors = STAT_TONES[tone];
   const body = (
     <>
-      {backdrop && <PhotoBackdrop image={backdrop} opacity="opacity-[0.12]" fade="left" />}
-      <p className="text-sm font-medium text-[var(--muted)]">{label}</p>
-      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 sm:mt-2">
+      {backdrop && !icon && <PhotoBackdrop image={backdrop} opacity="opacity-[0.12]" fade="left" />}
+      {icon && <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${colors.bar}`} />}
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--muted)]">{label}</p>
+        {icon && (
+          <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colors.bubble}`}>
+            <AppIcon name={icon} className="h-5 w-5" />
+          </span>
+        )}
+      </div>
+      <p className={`flex flex-wrap items-baseline gap-x-2 ${icon ? "-mt-2" : "mt-1.5 sm:mt-2"}`}>
         <span className="text-3xl font-bold leading-none text-[var(--foreground)] sm:text-4xl">{value}</span>
         <span className="text-sm text-[var(--muted)]">{unit}</span>
       </p>
+      {progress !== undefined && (
+        <span className="mt-3 block h-2 overflow-hidden rounded-full bg-[var(--neutral-bg)]" role="presentation">
+          <span className={`block h-full rounded-full ${colors.fill}`} style={{ width: `${Math.round(Math.min(Math.max(progress, 0), 1) * 100)}%` }} />
+        </span>
+      )}
       <p className="mt-2 text-xs leading-5 text-[var(--muted)] sm:mt-3">{detail}</p>
     </>
   );
-  const className = "relative isolate block min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-5";
+  const className = `relative isolate block min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-5 ${icon ? "shadow-[0_8px_24px_-16px_rgba(15,63,107,0.35)]" : ""}`;
   return href
     ? <Link href={href} className={`${className} transition-colors duration-200 hover:border-[var(--primary-soft-strong)] hover:bg-[var(--primary-soft)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]`}>{body}</Link>
     : <div className={className}>{body}</div>;

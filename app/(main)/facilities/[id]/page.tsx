@@ -19,7 +19,6 @@ import { hasPermission } from "@/lib/role-permissions";
 import ImportExcelModal from "@/app/(main)/assets/_components/import-excel-modal";
 import { AssetFormModal } from "@/app/(main)/assets/_components/asset-form-modal";
 import { listAssetLocations } from "@/lib/asset-locations";
-import { DeleteAssetButton } from "@/app/(main)/assets/_components/delete-asset-button";
 import { FacilityAssetQrActions } from "@/app/(main)/facilities/[id]/_components/facility-asset-qr-actions";
 import { SortableTh, TablePagination } from "@/app/_components/ui/data-table";
 import { columnSortOption, pageHref, paginate, readPage, readSort, sortHref, sortRows, type SortState } from "@/lib/table-sort";
@@ -333,7 +332,6 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                       >
                         <ActionIconButton icon="pencil" label={`แก้ไข ${asset.assetName}`} />
                       </AssetFormModal>
-                      <DeleteAssetButton assetId={asset.id} assetName={asset.assetName} />
                     </div>
                   )}
                 </li>
@@ -407,8 +405,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                             >
                               <ActionIconButton icon="pencil" label={`แก้ไข ${asset.assetName}`} />
                             </AssetFormModal>
-                            <DeleteAssetButton assetId={asset.id} assetName={asset.assetName} />
-                          </div>
+                                </div>
                         </td>
                       )}
                     </tr>

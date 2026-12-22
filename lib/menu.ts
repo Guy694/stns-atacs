@@ -17,12 +17,13 @@ export type AppMenuItem = {
   exact?: boolean;
 };
 
-export const APP_MENU_GROUPS: Array<{ key: AppMenuGroupKey; label: string }> = [
+/** งานประจำอยู่บน ส่วนผู้ดูแลระบบอยู่ท้ายและพับได้ (เปิดเองเมื่ออยู่ในหน้าของกลุ่มนั้น) */
+export const APP_MENU_GROUPS: Array<{ key: AppMenuGroupKey; label: string; collapsible?: boolean }> = [
   { key: "overview", label: "เมนูหลัก" },
   { key: "assets", label: "งานทรัพย์สิน" },
-  { key: "system", label: "ระบบและความปลอดภัย" },
   { key: "reports", label: "รายงาน" },
   { key: "manuals", label: "คู่มือ" },
+  { key: "system", label: "ระบบและความปลอดภัย", collapsible: true },
 ];
 
 export const APP_MENU_ITEMS: AppMenuItem[] = [

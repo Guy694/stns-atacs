@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppFooter } from "@/app/_components/app-footer";
+import { buildNavItems } from "@/app/_components/nav-items";
 import { MainNavbar } from "@/app/_components/main-navbar";
 import { MobileBottomNav } from "@/app/_components/mobile-bottom-nav";
 import { RouteGate } from "@/app/_components/route-gate";
@@ -82,7 +83,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       />
       {/* Bottom padding on phones keeps content and footer clear of the fixed bottom navigation bar. */}
       <div className="min-w-0 flex min-h-screen flex-1 flex-col overflow-x-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
-        <MainNavbar user={user} />
+        <MainNavbar user={user} navItems={buildNavItems({ user: navUser, grantedPermissions, menuVisibility })} />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <MaintenanceBanner canManage={user.role === "admin"} />
           {/* Migration warning only where admins act on it, not on every page. */}

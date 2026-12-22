@@ -20,7 +20,8 @@ import { canManageAsset, canSeeSensitiveAssetNetwork } from "@/lib/permissions";
 import { hasPermission } from "@/lib/role-permissions";
 import { AssetFormModal } from "./_components/asset-form-modal";
 import { listAssetLocations } from "@/lib/asset-locations";
-import { DeleteAssetButton } from "./_components/delete-asset-button";
+import { MoreMenu, type MoreMenuItem } from "@/app/_components/ui/more-menu";
+import { assetListColumns, assetTypeDetail, moneyTypeLabel } from "@/lib/asset-list-view";
 import ImportExcelModal from "./_components/import-excel-modal";
 
 type AssetsPageProps = {
@@ -173,6 +174,18 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
         (acc[a.districtName] ??= []).push(a);
         return acc;
       }, {});
+  // A1: ลิงก์ที่ใช้ไม่บ่อยรวมใน "⋯ เพิ่มเติม"
+  const moreItems: MoreMenuItem[] = [
+    ...(canCreateAsset ? [{ href: "/assets/add-guide/", label: "คู่มือเพิ่มครุภัณฑ์", icon: "file-text" as const, title: "ขั้นตอนเพิ่มครุภัณฑ์แต่ละประเภท ทั้งแบบฟอร์มและ CSV" }] : []),
+    ...(canManageSubtypes ? [{ href: "/assets/subtypes", label: "จัดการประเภทย่อย", icon: "tag" as const }] : []),
+    ...(isAdmin ? [{ href: "/assets/trash/", label: "ถังขยะ (กู้คืนรายการที่ลบ)", icon: "trash" as const }] : []),
+  ];
+  // A3: คอลัมน์ IP / MA แสดงเมื่อหน้านี้มีข้อมูลอย่างน้อย 1 รายการ
+  const columns = assetListColumns(
+    assets.map((asset) => ({ ...asset, privateIp: isItAsset(asset) && canSeeSensitiveAssetNetwork(user, asset.facilityId) ? asset.privateIp : "" })),
+    { canViewIp: canViewNetworkByPolicy },
+  );
+  const priceFormat = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 });
   const th = (key: string, label: string) => (
     <SortableTh key={key} label={label} sortKey={key} sort={columnSort} href={sortHref("/assets", params, key, columnSort)} className="whitespace-nowrap px-3 py-2 font-medium" />
   );
@@ -183,8 +196,11 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6">
 
       {/* Header: the only place on this page with a backdrop photo (never behind the table or filters) */}
-      <section className="glass-panel relative isolate flex flex-col gap-4 overflow-hidden rounded-2xl px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-        <PhotoBackdrop image="it-storage" opacity="opacity-[0.12]" fade="left" />
+      {/* ไม่ใส่ overflow-hidden ที่ section: เมนู "⋯ เพิ่มเติม" ต้องล้นลงมาได้ ภาพพื้นหลังถูกตัดขอบในกรอบของมันเอง */}
+      <section className="glass-panel relative isolate z-20 flex flex-col gap-4 rounded-2xl px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+          <PhotoBackdrop image="it-storage" opacity="opacity-[0.12]" fade="left" />
+        </div>
         <div>
           <h1 data-staff-tour="assets" className="section-title text-2xl font-semibold sm:text-3xl">รายการครุภัณฑ์และทรัพย์สิน</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
@@ -196,21 +212,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
         </div>
         {(canManageSubtypes || canCreateAsset || isAdmin) && (
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            {canCreateAsset && (
-              <Link href="/assets/add-guide/" className="secondary-action gap-2 whitespace-nowrap" title="ขั้นตอนเพิ่มครุภัณฑ์แต่ละประเภท ทั้งแบบฟอร์มและ CSV">
-                <AppIcon name="file-text" className="h-4 w-4" /> คู่มือเพิ่มครุภัณฑ์
-              </Link>
-            )}
-            {isAdmin && (
-              <Link href="/assets/trash/" className="secondary-action gap-2 whitespace-nowrap" title="ทรัพย์สินที่ถูกลบ — กู้คืนได้">
-                <AppIcon name="trash" className="h-4 w-4" /> ถังขยะ
-              </Link>
-            )}
-            {canManageSubtypes && (
-              <Link href="/assets/subtypes" className="secondary-action gap-2 whitespace-nowrap">
-                <AppIcon name="tag" className="h-4 w-4" /> จัดการประเภทย่อย
-              </Link>
-            )}
+            <MoreMenu items={moreItems} />
             {canCreateAsset && isAdmin && <ImportExcelModal facilities={facilities} workGroups={workGroups} />}
             {canCreateAsset && (
               <AssetFormModal
@@ -268,7 +270,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                     <dt className="text-[var(--muted)]">ประเภท</dt>
                     <dd className="min-w-0">
                       {assetClassLabel(asset.assetClass)}
-                      <span className="text-[var(--muted)]"> · {isItAsset(asset) ? asset.deviceType || asset.assetGroup : "ทะเบียนทรัพย์สิน"}</span>
+                      {assetTypeDetail(asset) ? <span className="text-[var(--muted)]"> · {assetTypeDetail(asset)}</span> : null}
                     </dd>
                     {showIp && (
                       <>
@@ -276,8 +278,14 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                         <dd className="font-mono">{asset.privateIp}</dd>
                       </>
                     )}
-                    <dt className="text-[var(--muted)]">MA หมด</dt>
-                    <dd>{formatThaiDate(asset.maintenanceEndDate)}</dd>
+                    <dt className="text-[var(--muted)]">ราคา</dt>
+                    <dd className="tabular-nums">{asset.purchasePrice != null ? `${priceFormat.format(asset.purchasePrice)} บาท` : "–"} · {moneyTypeLabel(asset.moneyInterfaceType)}</dd>
+                    {asset.maintenanceEndDate ? (
+                      <>
+                        <dt className="text-[var(--muted)]">MA หมด</dt>
+                        <dd>{formatThaiDate(asset.maintenanceEndDate)}</dd>
+                      </>
+                    ) : null}
                   </dl>
                   {canEdit && (
                     <div className="mt-2 flex justify-end gap-2">
@@ -292,7 +300,6 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                       >
                         <ActionIconButton icon="pencil" label={`แก้ไข ${asset.assetName}`} />
                       </AssetFormModal>
-                      <DeleteAssetButton assetId={asset.id} assetName={asset.assetName} />
                     </div>
                   )}
                 </li>
@@ -310,9 +317,11 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                   {th("facility", "หน่วยงาน")}
                   {th("type", "ประเภท")}
                   {th("status", "สถานะ")}
-                  {canViewNetworkByPolicy && th("ip", "IP")}
-                  {th("ma", "MA หมด")}
-                  {canUpdateAssetByPolicy && <th className="whitespace-nowrap px-3 py-2 text-right font-medium">จัดการ</th>}
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">ราคา (บาท)</th>
+                  <th className="whitespace-nowrap px-3 py-2 font-medium">ประเภทเงิน</th>
+                  {columns.ip && th("ip", "IP")}
+                  {columns.ma && th("ma", "MA หมด")}
+                  {canUpdateAssetByPolicy && <th className="whitespace-nowrap px-3 py-2 text-right font-medium">แก้ไข</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/4">
@@ -333,7 +342,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                     <td className="px-3 py-2">
                       <div className="flex min-w-36 flex-col items-start gap-0.5">
                         <StatusBadge tone="primary" className="whitespace-nowrap">{assetClassLabel(asset.assetClass)}</StatusBadge>
-                        <span className="text-xs text-[var(--muted)]">{isItAsset(asset) ? asset.deviceType || asset.assetGroup : "ทะเบียนทรัพย์สิน"}</span>
+                        {assetTypeDetail(asset) ? <span className="text-xs text-[var(--muted)]">{assetTypeDetail(asset)}</span> : null}
                       </div>
                     </td>
                     <td className="px-3 py-2">
@@ -341,14 +350,24 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                         {STATUS_LABELS[asset.currentStatus] ?? asset.currentStatus}
                       </StatusBadge>
                     </td>
-                    {canViewNetworkByPolicy && canSeeSensitiveAssetNetwork(user, asset.facilityId) && (
+                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                      {asset.purchasePrice != null ? priceFormat.format(asset.purchasePrice) : <span className="text-[var(--muted)]">–</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">
+                      <span className={asset.moneyInterfaceType ? "" : "text-amber-700"}>{moneyTypeLabel(asset.moneyInterfaceType)}</span>
+                    </td>
+                    {/* เซลล์ IP มีทุกแถวเมื่อแสดงคอลัมน์ (เดิมหัวกับเซลล์ไม่ตรงกันเมื่อดู IP บางหน่วยไม่ได้) */}
+                    {columns.ip && (
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-[var(--muted)]">
-                        {isItAsset(asset) ? asset.privateIp || "–" : "–"}
+                        {isItAsset(asset) && canSeeSensitiveAssetNetwork(user, asset.facilityId) ? asset.privateIp || "–" : "–"}
                       </td>
                     )}
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-[var(--muted)]">
-                      {formatThaiDate(asset.maintenanceEndDate)}
-                    </td>
+                    {columns.ma && (
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-[var(--muted)]">
+                        {formatThaiDate(asset.maintenanceEndDate)}
+                      </td>
+                    )}
+                    {canUpdateAssetByPolicy && !canManageAsset(user, asset.facilityId) && <td />}
                     {canUpdateAssetByPolicy && canManageAsset(user, asset.facilityId) && (
                       <td className="px-3 py-1.5 text-right">
                         <div className="inline-flex gap-1.5">
@@ -363,7 +382,6 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                           >
                             <ActionIconButton icon="pencil" label={`แก้ไข ${asset.assetName}`} />
                           </AssetFormModal>
-                          <DeleteAssetButton assetId={asset.id} assetName={asset.assetName} />
                         </div>
                       </td>
                     )}

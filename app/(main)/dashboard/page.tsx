@@ -85,12 +85,12 @@ export default async function DashboardPage({ searchParams }: Props) {
           <h1 data-staff-tour="overview" className="section-title text-2xl font-semibold sm:text-3xl">ภาพรวมครุภัณฑ์</h1>
           <p className="mt-1 text-sm text-[var(--muted)] sm:text-[var(--neutral-text)]">{scopeLabel}{describe ? ` · ${describe}` : ""} · ข้อมูล ณ {formatThaiDateTime(new Date())}</p>
         </header>
-        <nav aria-label="ทางลัดภาพรวม" className="order-3 flex flex-wrap gap-2 sm:order-none">
-          <Link href={`/data-quality${filters.facility ? `?facility=${filters.facility}` : filters.district ? `?district=${encodeURIComponent(filters.district)}` : ""}`} className="secondary-action gap-2">
+        <nav aria-label="ทางลัดภาพรวม" className="order-3 flex flex-wrap items-center gap-1 sm:order-none sm:justify-end">
+          <Link href={`/data-quality${filters.facility ? `?facility=${filters.facility}` : filters.district ? `?district=${encodeURIComponent(filters.district)}` : ""}`} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-[var(--primary-text)] underline-offset-4 hover:underline">
             <AppIcon name="check" className="h-4 w-4" /> ความครบถ้วนข้อมูล
           </Link>
-          <Link href="/dashboard/it" className="secondary-action gap-2">
-            <AppIcon name="monitor" className="h-4 w-4" /> ภาพรวมครุภัณฑ์คอมพิวเตอร์
+          <Link href="/dashboard/it" className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-[var(--primary-text)] underline-offset-4 hover:underline">
+            <AppIcon name="monitor" className="h-4 w-4" /> ภาพรวมคอมพิวเตอร์
           </Link>
           <Link href={`/reports?view=valuation${filters.fy ? `&fy=${filters.fy}` : ""}`} className="primary-action">
             <AppIcon name="file-text" className="h-4 w-4" /> รายงานมูลค่า
@@ -122,7 +122,7 @@ export default async function DashboardPage({ searchParams }: Props) {
           value={numberFormat.format(summary.total)}
           unit="รายการ"
           href={assetsHref()}
-          backdrop="it-storage"
+          icon="package"
           detail={<>{numberFormat.format(summary.facilityCount)} หน่วยงาน · {numberFormat.format(summary.districtCount)} อำเภอ{summary.undated ? <><br />ไม่รวม {numberFormat.format(summary.undated)} รายการที่ไม่มีวันที่ได้มา</> : null}</>}
         />
         <StatTile
@@ -130,14 +130,17 @@ export default async function DashboardPage({ searchParams }: Props) {
           value={numberFormat.format(summary.active)}
           unit="รายการ"
           href={assetsHref("Active")}
-          backdrop="office-desk"
+          icon="check"
+          tone="success"
+          progress={summary.activeRate}
           detail={<><span className="font-semibold text-[#006300]">{percent(summary.activeRate)}</span> ของครุภัณฑ์ตามตัวกรอง · ชำรุด {numberFormat.format(summary.statuses.find((s) => s.value === "Broken")?.count ?? 0)} รายการ</>}
         />
         <StatTile
           label="มูลค่ารวม (ราคาทุน)"
           value={cost.value}
           unit={cost.unit}
-          backdrop="meeting-room"
+          icon="layers"
+          tone="amber"
           detail={<>{baht(summary.totalCost)} บาท · มีราคา {numberFormat.format(summary.priced)} จาก {numberFormat.format(summary.total)} รายการ</>}
         />
       </div>

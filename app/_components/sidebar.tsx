@@ -10,7 +10,6 @@ import { activeHrefFor, buildNavItems, type NavItem, type NavUser } from "@/app/
 import { AppIcon } from "@/app/_components/ui/icon";
 import { APP_MENU_GROUPS } from "@/lib/menu";
 import { withBasePath } from "@/lib/base-path";
-import { STAFF_TOUR_START_PARAM } from "@/lib/help/staff-tour";
 import { APP_NAME, roleLabel } from "@/lib/app-brand";
 
 type SidebarProps = {
@@ -171,47 +170,42 @@ export function Sidebar({ user, grantedPermissions, pendingRegistrationCount, me
         {APP_MENU_GROUPS.map((group) => {
           const groupItems = items.filter((item) => item.group === group.key);
           if (groupItems.length === 0) return null;
+          const links = (
+            <div className="space-y-0.5">
+              {groupItems.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  activeHref={activeHref}
+                  pendingRegistrationCount={pendingRegistrationCount}
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+              ))}
+            </div>
+          );
+          if (group.collapsible) {
+            // งานผู้ดูแลระบบพับไว้ เปิดเองเมื่ออยู่ในหน้าของกลุ่มนี้ หรือมีผู้ใช้รออนุมัติ
+            const containsActive = groupItems.some((item) => item.href === activeHref);
+            const hasBadge = groupItems.some((item) => item.href === "/admin/users") && pendingRegistrationCount > 0;
+            return (
+              <details key={`${group.key}:${containsActive}`} open={containsActive || hasBadge} className="group/sys mb-5 border-t border-[var(--nav-line)] pt-3">
+                <summary className="mb-1.5 flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[11px] font-semibold text-[var(--nav-subtle)] hover:text-white [&::-webkit-details-marker]:hidden">
+                  <AppIcon name="settings" className="h-3.5 w-3.5" />
+                  <span className="flex-1">{group.label}</span>
+                  {hasBadge ? <span className="h-2 w-2 rounded-full bg-amber-400" aria-label="มีผู้ใช้รออนุมัติ" /> : null}
+                  <AppIcon name="chevron-down" className="h-3.5 w-3.5 transition-transform group-open/sys:rotate-180" />
+                </summary>
+                {links}
+              </details>
+            );
+          }
           return (
             <div key={group.key} className="mb-5">
               <p className="mb-1.5 px-3 text-[11px] font-semibold text-[var(--nav-subtle)]">{group.label}</p>
-              <div className="space-y-0.5">
-                {groupItems.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    item={item}
-                    activeHref={activeHref}
-                    pendingRegistrationCount={pendingRegistrationCount}
-                    onClick={() => setMobileMenuOpen(false)}
-                  />
-                ))}
-              </div>
+              {links}
             </div>
           );
         })}
-
-        <div className="my-3 h-px bg-[var(--nav-line)]" />
-        {/* เต็มหน้าแทน Link: Popup เริ่มที่ภาพรวมแม้กดจากหน้าภาพรวมเอง */}
-        <a
-          href={withBasePath(`/dashboard/?${STAFF_TOUR_START_PARAM}=start`)}
-          className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-[var(--nav-muted)] transition hover:bg-[var(--nav-hover)] hover:text-white"
-        >
-          <AppIcon name="info" className="w-4 shrink-0" />
-          แนะนำการใช้งาน
-        </a>
-
-        {user.role !== "officer" && (
-          <>
-
-            <Link
-              href="/public"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-[var(--nav-muted)] transition hover:bg-[var(--nav-hover)] hover:text-white"
-            >
-              <AppIcon name="globe" className="w-4 shrink-0" />
-              หน้าข้อมูลสาธารณะ
-            </Link>
-          </>
-        )}
       </nav>
     </div>
   );
