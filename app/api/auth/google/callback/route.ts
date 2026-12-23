@@ -14,7 +14,7 @@ import { notifyTelegramSafe } from "@/lib/telegram";
 import { reportProviderIdLink } from "@/lib/provider-id-link-events";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
 import { safeNextPath } from "@/lib/input-guards";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 import { userFacingError } from "@/lib/schema-errors";
 
@@ -34,8 +34,8 @@ type GoogleUserInfo = {
 
 function redirectWithDeletedState(url: URL) {
   const response = NextResponse.redirect(url);
-  response.cookies.delete(STATE_COOKIE_NAME);
-  response.cookies.delete(NEXT_COOKIE_NAME);
+  response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
+  response.cookies.delete({ name: NEXT_COOKIE_NAME, path: COOKIE_PATH });
   return response;
 }
 

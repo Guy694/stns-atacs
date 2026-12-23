@@ -20,7 +20,7 @@ import { getProviderIdLoginConfig } from "@/lib/provider-id-status";
 import { notifyTelegramSafe } from "@/lib/telegram";
 import { countRecentSecurityEventsByIp, readRequestIp, recordSecurityEvent } from "@/lib/security";
 import { safeNextPath } from "@/lib/input-guards";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 import { canBypassMaintenance, isMaintenanceEnabled } from "@/lib/maintenance";
 
@@ -31,8 +31,8 @@ const FAILURE_EVENTS = ["providerid_login_failed", "providerid_state_mismatch"] 
 
 function done(url: URL) {
   const response = NextResponse.redirect(url);
-  response.cookies.delete(PROVIDER_ID_STATE_COOKIE);
-  response.cookies.delete(PROVIDER_ID_NEXT_COOKIE);
+  response.cookies.delete({ name: PROVIDER_ID_STATE_COOKIE, path: COOKIE_PATH });
+  response.cookies.delete({ name: PROVIDER_ID_NEXT_COOKIE, path: COOKIE_PATH });
   return response;
 }
 

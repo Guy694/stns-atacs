@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getThaiIdConfig } from "@/lib/thaiid";
 import { secureCookiesEnabled } from "@/lib/cookie-security";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 
 const STATE_COOKIE_NAME = "atacs_thaid_state";
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     maxAge: 10 * 60,
   });
 

@@ -68,6 +68,7 @@ function setup(initialRows, beforeUpdate, options = {}) {
       if (id === "@/lib/provider-id-link") return { providerIdLinkForLogin: () => null };
       if (id === "@/lib/password-policy") return { passwordPolicyError: () => null };
       if (id === "@/lib/request-ip") return { readRequestIp: () => "unknown" };
+      if (id === "@/lib/base-path") return { COOKIE_PATH: "/stns-atacs" };
       if (id === "@/lib/schema-errors") {
         return { isMissingSchemaError: (error) => error?.code === "ER_NO_SUCH_TABLE" || error?.code === "ER_BAD_FIELD_ERROR" };
       }

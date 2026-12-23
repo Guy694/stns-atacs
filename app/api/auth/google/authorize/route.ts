@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getGoogleAuthConfig } from "@/lib/google-auth";
 import { secureCookiesEnabled } from "@/lib/cookie-security";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 import { safeNextPath } from "@/lib/input-guards";
 
@@ -32,14 +32,14 @@ export async function GET(req: NextRequest) {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     maxAge: 10 * 60,
   });
   response.cookies.set(NEXT_COOKIE_NAME, nextPath, {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     maxAge: 10 * 60,
   });
   return response;

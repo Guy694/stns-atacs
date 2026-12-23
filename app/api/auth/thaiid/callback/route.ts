@@ -13,7 +13,7 @@ import { getThaiIdConfig } from "@/lib/thaiid";
 import { notifyTelegramSafe } from "@/lib/telegram";
 import { reportProviderIdLink } from "@/lib/provider-id-link-events";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestOrigin, getPublicRequestUrl } from "@/lib/request-url";
 import { userFacingError } from "@/lib/schema-errors";
 
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
         tab: "password",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   }
 
@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
         tab: "password",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   }
 
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
         tab: "password",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   }
 
@@ -152,7 +152,7 @@ export async function GET(req: NextRequest) {
         tab: "password",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   }
 
@@ -209,7 +209,7 @@ export async function GET(req: NextRequest) {
           details: { ผู้ใช้: getUserDisplayName(user), วิธี: "ThaiD", ...context },
         });
         const response = NextResponse.redirect(getPublicRequestUrl(req, withBasePath("/pending-approval")));
-        response.cookies.delete(STATE_COOKIE_NAME);
+        response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
         return response;
       }
 
@@ -224,7 +224,7 @@ export async function GET(req: NextRequest) {
 
       const linkPage = await reportProviderIdLink(providerIdLink, { user: getUserDisplayName(user), ip: readRequestIp(req.headers), path: req.nextUrl.pathname, method: "ThaiD" });
       const response = NextResponse.redirect(getPublicRequestUrl(req, withBasePath(linkPage ?? "/dashboard/")));
-      response.cookies.delete(STATE_COOKIE_NAME);
+      response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
       return response;
     }
 
@@ -234,7 +234,7 @@ export async function GET(req: NextRequest) {
         notice: "ไม่พบข้อมูลผู้ใช้ในระบบ กรุณาสมัครสมาชิกครั้งแรก",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : "ไม่สามารถเข้าสู่ระบบด้วย ThaiD ได้";
@@ -253,7 +253,7 @@ export async function GET(req: NextRequest) {
         tab: "password",
       })
     );
-    response.cookies.delete(STATE_COOKIE_NAME);
+    response.cookies.delete({ name: STATE_COOKIE_NAME, path: COOKIE_PATH });
     return response;
   }
 }

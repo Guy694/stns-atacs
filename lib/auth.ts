@@ -1,5 +1,6 @@
 import "server-only";
 
+import { COOKIE_PATH } from "@/lib/base-path";
 import crypto from "node:crypto";
 
 import type { RowDataPacket } from "mysql2/promise";
@@ -538,7 +539,7 @@ async function setPendingRegistrationClaim(claim: RegistrationClaim) {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     maxAge: 10 * 60,
   });
 }
@@ -619,7 +620,7 @@ export async function getPendingRegistrationClaim() {
 
 export async function clearPendingRegistrationClaim() {
   const cookieStore = await cookies();
-  cookieStore.delete(REGISTRATION_COOKIE_NAME);
+  cookieStore.delete({ name: REGISTRATION_COOKIE_NAME, path: COOKIE_PATH });
 }
 
 export async function createUserFromThaiD(input: {
@@ -796,7 +797,7 @@ export async function createSession(userId: number, loginMethod: LoginMethod) {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     expires: cookieExpiresAt,
   });
 }
@@ -815,7 +816,7 @@ export async function destroySession() {
     );
   }
 
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete({ name: SESSION_COOKIE_NAME, path: COOKIE_PATH });
 }
 
 /**

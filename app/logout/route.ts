@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { destroySession } from "@/lib/auth";
-import { withBasePath } from "@/lib/base-path";
+import { withBasePath, COOKIE_PATH } from "@/lib/base-path";
 import { getPublicRequestUrl } from "@/lib/request-url";
 import { secureCookiesEnabled } from "@/lib/cookie-security";
 import { isCrossSiteRequest } from "@/lib/request-guards";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     httpOnly: true,
     sameSite: "lax",
     secure: secureCookiesEnabled(),
-    path: "/",
+    path: COOKIE_PATH,
     maxAge: 0,
     expires: new Date(0),
   });
