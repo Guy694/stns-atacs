@@ -33,7 +33,8 @@ import { userFacingError } from "@/lib/schema-errors";
 async function requireAdmin() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const allowAgentManage = user.role === "admin" || (await hasPermission(user.role, "agent.manage"));
+  // S9: ผู้ดูข้อมูล (viewer) จัดการ Agent ไม่ได้ แม้ผู้ดูแลจะเปิดสิทธิ์ agent.manage ให้บทบาทนี้
+  const allowAgentManage = user.role === "admin" || (user.role !== "viewer" && (await hasPermission(user.role, "agent.manage")));
   if (!allowAgentManage) redirect("/dashboard");
   return user;
 }
@@ -42,7 +43,7 @@ async function requireAdmin() {
 async function currentAgentManager() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const allowAgentManage = user.role === "admin" || (await hasPermission(user.role, "agent.manage"));
+  const allowAgentManage = user.role === "admin" || (user.role !== "viewer" && (await hasPermission(user.role, "agent.manage")));
   return allowAgentManage ? user : null;
 }
 

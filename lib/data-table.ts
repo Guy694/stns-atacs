@@ -1,5 +1,6 @@
 // ตรรกะของตาราง DataTable (แบบ stn-pc-qas): ค้นหา ตัวกรองรายคอลัมน์ เรียงลำดับ และส่งออก CSV
 // ฟังก์ชันล้วน ใช้ได้ทั้ง client component และเทสต์
+import { toCsv } from "@/lib/csv";
 import { sortRows, type SortState } from "@/lib/table-sort";
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
@@ -48,12 +49,7 @@ export function filterOptionsFrom(rows: readonly QueryableRow[], key: string) {
   return [...values].sort(collator.compare).map((value) => ({ value, label: value }));
 }
 
-/** CSV ภาษาไทยสำหรับ Excel: BOM + CRLF; ค่าที่ขึ้นต้นด้วย = + - @ ใส่ ' นำหน้ากันสูตร */
+/** CSV ภาษาไทยสำหรับ Excel: BOM + CRLF; กันสูตร (= + - @ แท็บ CR และช่องว่างนำหน้า) ด้วยกติกาเดียวกับไฟล์ส่งออกฝั่ง server */
 export function tableCsv(headers: readonly string[], rows: readonly (readonly TableCellValue[])[]) {
-  const cell = (value: TableCellValue) => {
-    let text = value === null || value === undefined ? "" : String(value);
-    if (/^[=+\-@]/.test(text)) text = `'${text}`;
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-  return "\uFEFF" + [headers.map(cell).join(","), ...rows.map((row) => row.map(cell).join(","))].join("\r\n");
+  return toCsv([[...headers], ...rows.map((row) => [...row])]);
 }

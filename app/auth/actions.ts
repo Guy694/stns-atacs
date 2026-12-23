@@ -21,7 +21,7 @@ import {
   normalizeThaiCid,
   validatePasswordLoginInput,
   validateOfficerRegistrationInput,
-  verifyPassword,
+  verifyPasswordConstantTime,
 } from "@/lib/auth";
 import { notifyTelegramSafe } from "@/lib/telegram";
 import { reportProviderIdLink, type ProviderIdLinkResult } from "@/lib/provider-id-link-events";
@@ -363,7 +363,7 @@ export async function loginWithPasswordAction(formData: FormData) {
     loginSystemErrorRedirect(nextPath);
   }
 
-  if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
+  if (!verifyPasswordConstantTime(password, user?.password_hash) || !user) {
     const context = await recordLoginSecurityEvent("login_failed_password", username, "Username/Password ไม่ถูกต้อง");
     await notifyTelegramSafe({
       category: "security",

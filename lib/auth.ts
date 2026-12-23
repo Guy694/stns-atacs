@@ -324,6 +324,15 @@ export function verifyPassword(password: string, stored: string): boolean {
   }
 }
 
+// S13: ตรวจรหัสผ่านกับ hash หลอกเมื่อไม่พบผู้ใช้ เวลาตอบจึงเท่ากัน เดาชื่อผู้ใช้จากความเร็วไม่ได้
+const DUMMY_PASSWORD_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
+
+/** ตรวจรหัสผ่านโดยใช้เวลาเท่ากันทั้งกรณีมี/ไม่มีผู้ใช้ */
+export function verifyPasswordConstantTime(password: string, stored: string | null | undefined): boolean {
+  const ok = verifyPassword(password, stored || DUMMY_PASSWORD_HASH);
+  return Boolean(stored) && ok;
+}
+
 export function validatePasswordLoginInput(username: string, password: string) {
   if (!username) {
     return "กรุณาระบุ Username";

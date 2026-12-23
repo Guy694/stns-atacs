@@ -32,8 +32,8 @@ test("ตัวเลือกตัวกรองสร้างจากข�
 });
 
 test("CSV มี BOM สำหรับ Excel และ escape เครื่องหมายคำพูด / สูตร", () => {
-  const csv = dt.tableCsv(["ชื่อ", "จำนวน"], [["รพ.\"A\"", 3], ["=1+1", null]]);
-  assert.equal(csv, '\uFEFF"ชื่อ","จำนวน"\r\n"รพ.""A""","3"\r\n"\'=1+1",""');
+  const csv = dt.tableCsv(["ชื่อ", "จำนวน"], [["รพ.\"A\"", 3], ["=1+1", null], ["\t=HYPERLINK(1)", "  @x"]]);
+  assert.equal(csv, '\uFEFFชื่อ,จำนวน\r\n"รพ.""A""",3\r\n"\'=1+1",\r\n"\'\t=HYPERLINK(1)","\'  @x"');
 });
 
 test("จำนวนต่อหน้าที่เลือกได้เหมือน stn-pc-qas", () => {

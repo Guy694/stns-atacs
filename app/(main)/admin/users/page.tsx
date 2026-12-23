@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { maskThaiCid } from "@/lib/privacy";
 import { getCurrentUser } from "@/lib/auth";
 import { decryptThaiCidFromStorage } from "@/lib/auth";
 import { listAllFacilitiesForSelect } from "@/lib/assets";
@@ -63,14 +64,15 @@ export default async function AdminUsersPage() {
          FROM users ORDER BY role DESC, first_name ASC, last_name ASC`
       );
     });
-    users = rows.map((row) => ({ ...row, thaid_cid: decryptThaiCidFromStorage(row.thaid_cid) }));
+    // S5: ส่งเลขบัตรแบบปิดบังไปเบราว์เซอร์ (แก้ไขเลขใหม่ได้ เว้นว่าง = คงเดิม)
+    users = rows.map((row) => ({ ...row, thaid_cid: maskThaiCid(decryptThaiCidFromStorage(row.thaid_cid)) }));
   } catch {
     try {
       const fallback = await selectRows<UserRowWithoutFacility>(
         `SELECT id, thaid_cid, TRIM(CONCAT(first_name, ' ', last_name)) AS full_name, NULL AS officer_position, email, username, role, is_active, last_login_at
          FROM users ORDER BY role DESC, first_name ASC, last_name ASC`
       );
-      users = fallback.map((row) => ({ ...row, thaid_cid: decryptThaiCidFromStorage(row.thaid_cid), facility_id: null }));
+      users = fallback.map((row) => ({ ...row, thaid_cid: maskThaiCid(decryptThaiCidFromStorage(row.thaid_cid)), facility_id: null }));
     } catch {
       dbError = true;
     }

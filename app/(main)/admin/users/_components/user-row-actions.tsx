@@ -260,7 +260,14 @@ export function UserRowActions({
                 </div>
                 <div>
                   <label htmlFor={`${fieldId}-thaidCid`} className="block text-sm font-medium">ThaiD CID</label>
-                  <input id={`${fieldId}-thaidCid`} name="thaidCid" defaultValue={thaidCid ?? ""} className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 font-mono text-sm outline-none focus:border-[var(--accent)]" />
+                  {thaidCid ? <input type="hidden" name="keepThaidCid" value="1" /> : null}
+                  <input id={`${fieldId}-thaidCid`} name="thaidCid" inputMode="numeric" maxLength={17} autoComplete="off" defaultValue="" placeholder={thaidCid ?? "เลข 13 หลัก"} aria-describedby={`${fieldId}-thaidCid-hint`} className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2 font-mono text-sm outline-none focus:border-[var(--accent)]" />
+                  <p id={`${fieldId}-thaidCid-hint`} className="mt-1 text-xs text-[var(--muted)]">{thaidCid ? `มีเลขแล้ว (${thaidCid}) เว้นว่าง = คงเดิม กรอกใหม่เพื่อเปลี่ยน` : "ไม่บังคับ"}</p>
+                  {thaidCid ? (
+                    <label className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
+                      <input type="checkbox" name="clearThaidCid" value="1" className="h-4 w-4" /> ลบเลข ThaiD ของผู้ใช้นี้
+                    </label>
+                  ) : null}
                 </div>
               </div>
               {editRole === "officer" ? (

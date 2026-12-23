@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { pickNavUser } from "@/lib/privacy";
 import { AppFooter } from "@/app/_components/app-footer";
 import { buildNavItems } from "@/app/_components/nav-items";
 import { MainNavbar } from "@/app/_components/main-navbar";
@@ -37,7 +38,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     getAnnouncement(),
     user.role === "viewer" ? null : getGuideFacility(user.facilityId),
   ]);
-  const navUser = { ...user, facilityTypecode: facility?.typecode };
+  // S3: ส่งให้ client เฉพาะช่องที่เมนูใช้ (เดิม { ...user } ติดเลขบัตร ThaiD และอีเมลไปทุกหน้า)
+  const navUser = pickNavUser(user, facility?.typecode);
   let grantedPermissions = initialGrantedPermissions;
   let pendingRegistrationCount = 0;
 

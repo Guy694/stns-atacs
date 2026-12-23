@@ -1,5 +1,6 @@
 "use server";
 
+import { maskThaiCid } from "@/lib/privacy";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -92,13 +93,13 @@ export async function listUsersAction() {
       `SELECT id, thaid_cid, TRIM(CONCAT(first_name, ' ', last_name)) AS full_name, officer_position, email, username, role, facility_id, is_active, last_login_at
        FROM users ORDER BY role DESC, first_name ASC, last_name ASC`
     );
-    return rows.map((row) => ({ ...row, thaid_cid: decryptThaiCidFromStorage(row.thaid_cid) }));
+    return rows.map((row) => ({ ...row, thaid_cid: maskThaiCid(decryptThaiCidFromStorage(row.thaid_cid)) }));
   } catch {
     const rows = await selectRows<UserRowWithoutFacility>(
       `SELECT id, thaid_cid, TRIM(CONCAT(first_name, ' ', last_name)) AS full_name, NULL AS officer_position, email, username, role, is_active, last_login_at
        FROM users ORDER BY role DESC, first_name ASC, last_name ASC`
     );
-    return rows.map((row) => ({ ...row, thaid_cid: decryptThaiCidFromStorage(row.thaid_cid), facility_id: null }));
+    return rows.map((row) => ({ ...row, thaid_cid: maskThaiCid(decryptThaiCidFromStorage(row.thaid_cid)), facility_id: null }));
   }
 }
 
@@ -231,7 +232,18 @@ export async function updateUserProfileAction(_prev: string | null, fd: FormData
   if (!userId || Number.isNaN(userId)) return "User ID ไม่ถูกต้อง";
   if (!fullName) return "กรุณากรอกชื่อ-นามสกุล";
   if (!firstName || !lastName) return "กรุณากรอกชื่อและนามสกุลให้ครบ";
-  if (!thaidCid && !username) return "ต้องมีอย่างน้อย ThaiD หรือ username";
+  // S5: หน้าจอได้รับเลขบัตรแบบปิดบัง ช่องว่าง + keepThaidCid = คงเลขเดิมในฐานข้อมูล
+  let storedThaiCid: string | null = encryptedThaiCid;
+  let storedThaiCidHash: string | null = thaidCidHash;
+  if (!thaidCid && fd.get("keepThaidCid") === "1" && fd.get("clearThaidCid") !== "1") {
+    const [current] = await selectRows<RowDataPacket & { thaid_cid: string | null; thaid_cid_hash: string | null }>(
+      "SELECT thaid_cid, thaid_cid_hash FROM users WHERE id = ? LIMIT 1",
+      [userId]
+    );
+    storedThaiCid = current?.thaid_cid ?? null;
+    storedThaiCidHash = current?.thaid_cid_hash ?? null;
+  }
+  if (!storedThaiCidHash && !username) return "ต้องมีอย่างน้อย ThaiD หรือ username";
   if (thaidCid && thaidCid.length !== 13) return "เลข ThaiD ต้องเป็นตัวเลข 13 หลัก";
   if (!["admin", "officer", "viewer"].includes(role)) return "Role ไม่ถูกต้อง";
   if (role === "officer" && (!facilityId || Number.isNaN(facilityId))) return "กรุณาเลือกหน่วยงานสำหรับเจ้าหน้าที่";
@@ -270,8 +282,8 @@ export async function updateUserProfileAction(_prev: string | null, fd: FormData
           role === "officer" ? officerPosition : null,
           email,
           username,
-          encryptedThaiCid,
-          thaidCidHash,
+          storedThaiCid,
+          storedThaiCidHash,
           role,
           role === "officer" ? facilityId : null,
           userId,
@@ -285,7 +297,7 @@ export async function updateUserProfileAction(_prev: string | null, fd: FormData
           `UPDATE users
            SET first_name = ?, last_name = ?, email = ?, username = ?, thaid_cid = ?, thaid_cid_hash = ?, role = ?
            WHERE id = ?`,
-          [firstName, lastName, email, username, encryptedThaiCid, thaidCidHash, role, userId]
+          [firstName, lastName, email, username, storedThaiCid, storedThaiCidHash, role, userId]
         );
       } else {
         throw error;

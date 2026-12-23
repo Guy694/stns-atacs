@@ -119,6 +119,8 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
   const districtName = allAssets[0]?.districtName ?? currentFacility.district_name ?? "";
 
   const canManageAssets = canManageAssetRecord(user, facilityId);
+  // S10: แสดง IP ตามสิทธิ์ assets.network.view เหมือนหน้ารายการทรัพย์สิน
+  const canViewNetwork = canManageAssets && (await hasPermission(user.role, "assets.network.view"));
   const assetLocations = await listAssetLocations(facilityId);
   const [canCreateAsset, canUpdateAsset] = await Promise.all([
     hasPermission(user.role, "assets.create"),
@@ -133,7 +135,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
     name: (a) => a.assetName,
     class: (a) => assetClassLabel(a.assetClass),
     status: (a) => STATUS_RANK[a.currentStatus] ?? 9,
-    ip: (a) => (isItAsset(a) ? a.privateIp : "") || a.locationDetail,
+    ip: (a) => (canViewNetwork && isItAsset(a) ? a.privateIp : "") || a.locationDetail,
     serial: (a) => a.serialNumber,
     ma: (a) => a.maintenanceEndDate,
   });
@@ -323,12 +325,12 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                       {assetClassLabel(asset.assetClass)}
                       {isItAsset(asset) && <span className="text-[var(--muted)]"> · {asset.deviceType || asset.assetGroup}</span>}
                     </dd>
-                    {canManageAssets && ((isItAsset(asset) && asset.privateIp) || asset.locationDetail) && (
+                    {canManageAssets && ((canViewNetwork && isItAsset(asset) && asset.privateIp) || asset.locationDetail) && (
                       <>
                         <dt className="text-[var(--muted)]">IP / ที่ตั้ง</dt>
                         <dd className="min-w-0 break-words">
-                          {isItAsset(asset) && asset.privateIp && <span className="font-mono">{asset.privateIp}</span>}
-                          {isItAsset(asset) && asset.privateIp && asset.locationDetail && " · "}
+                          {canViewNetwork && isItAsset(asset) && asset.privateIp && <span className="font-mono">{asset.privateIp}</span>}
+                          {canViewNetwork && isItAsset(asset) && asset.privateIp && asset.locationDetail && " · "}
                           {asset.locationDetail}
                         </dd>
                       </>
@@ -408,7 +410,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                       </td>
                       {canManageAssets && (
                         <td className="min-w-32 px-3 py-2 text-xs">
-                          <p className="whitespace-nowrap font-mono">{isItAsset(asset) ? asset.privateIp || "–" : "–"}</p>
+                          <p className="whitespace-nowrap font-mono">{canViewNetwork && isItAsset(asset) ? asset.privateIp || "–" : "–"}</p>
                           {asset.locationDetail && <p className="text-[var(--muted)]">{asset.locationDetail}</p>}
                         </td>
                       )}

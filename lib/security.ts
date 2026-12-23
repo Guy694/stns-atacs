@@ -20,11 +20,17 @@ type CountRow = RowDataPacket & {
 };
 
 import { normalizeIp } from "@/lib/request-ip";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export { readRequestIp } from "@/lib/request-ip";
 
+/** S7: บันทึกเหตุการณ์ชนิดเดียวกันจาก IP เดียวได้ไม่เกินจำนวนนี้ต่อ 10 นาที (เกินแล้วไม่เขียนฐานข้อมูล/ไม่แจ้งเตือนซ้ำ) */
+export const SECURITY_EVENT_RECORD_LIMIT = 60;
+const SECURITY_EVENT_RECORD_WINDOW_MS = 10 * 60_000;
+
 export async function recordSecurityEvent(input: SecurityEventInput) {
   const ipAddress = normalizeIp(input.ipAddress);
+  if (!consumeRateLimit(`security-event:${input.eventType}:${ipAddress ?? "-"}`, SECURITY_EVENT_RECORD_LIMIT, SECURITY_EVENT_RECORD_WINDOW_MS).allowed) return;
   const configuredWindow = Number(process.env.SECURITY_ALERT_WINDOW_MINUTES ?? 10);
   const configuredThreshold = Number(process.env.SECURITY_ALERT_THRESHOLD ?? 5);
   const windowMinutes = Number.isFinite(configuredWindow) ? Math.max(1, Math.floor(configuredWindow)) : 10;

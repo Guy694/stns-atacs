@@ -223,8 +223,8 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
         const actions = <UserActions user={user} facilities={facilities} currentUserId={currentUserId} thaidLinkColumnAvailable={thaidLinkColumnAvailable} />;
         return {
           id: user.id,
-          // ค้นหาด้วย ThaiD ได้เหมือนเดิม (ไม่แสดงในตารางและไม่ส่งออก CSV)
-          search: [user.full_name, user.officer_position, user.email, user.username, user.thaid_cid, shownFacility].filter(Boolean).join(" "),
+          // เลข ThaiD ไม่ถูกส่งมาเบราว์เซอร์ (ปิดบังแล้ว) จึงไม่อยู่ในคำค้น
+          search: [user.full_name, user.officer_position, user.email, user.username, shownFacility].filter(Boolean).join(" "),
           filter: { facility: facility ?? "ยังไม่ระบุ", role: roleLabel(user.role), status: statusLabel },
           sort: {
             name: user.full_name,
