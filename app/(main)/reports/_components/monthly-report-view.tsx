@@ -1,3 +1,4 @@
+import { EmptyHint, type EmptyHintAction } from "@/app/_components/ui/empty-hint";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { withBasePath } from "@/lib/base-path";
@@ -14,10 +15,48 @@ type Props = {
   query: string;
   facilityId?: number;
   facilities: Array<{ id: number; name: string }>;
+  /** ผู้ใช้แก้ข้อมูลทะเบียนได้ (ไม่ใช่ผู้ดูข้อมูล) — ใช้ตัดสินว่าจะแสดงปุ่มไปเติมข้อมูลหรือไม่ */
+  canFixData?: boolean;
 };
 
+function EmptyMonthlyReport({ report, monthValue, facilityId, canFixData }: { report: MonthlyAssetReport; monthValue: string; facilityId?: number; canFixData: boolean }) {
+  const allTypes = new URLSearchParams({ view: "monthly", month: monthValue });
+  if (facilityId) allTypes.set("facility", String(facilityId));
+  if (report.moneyType === "Interface" || report.moneyType === "NonInterface") {
+    const label = MONEY_TYPE_FILTERS.find((option) => option.value === report.moneyType)?.label ?? report.moneyType;
+    const actions: EmptyHintAction[] = [
+      ...(canFixData ? [
+        { href: "/data-quality?check=moneyType#incomplete", label: "ดูรายการที่ยังไม่ระบุประเภทเงิน", icon: "check" as const, primary: true },
+        { href: "/assets", label: "ไปที่รายการทรัพย์สิน", icon: "package" as const },
+      ] : []),
+      { href: `/reports?${allTypes}`, label: "ดูทุกประเภท", icon: "eye" },
+    ];
+    return (
+      <EmptyHint
+        icon="info"
+        title={`ยังไม่มีครุภัณฑ์ที่ระบุประเภทการนำเข้าข้อมูลเงินเป็น ${label}`}
+        description={canFixData
+          ? "ครุภัณฑ์ที่มีอยู่เดิมยังไม่ได้ระบุ ประเภทการนำเข้าข้อมูลเงิน จึงไม่เข้าตัวกรองนี้ ระบุได้ทีละรายการในหน้าแก้ไขทรัพย์สิน หรือติ๊กเลือกหลายรายการแล้วกด แก้หลายรายการ"
+          : "ครุภัณฑ์ที่มีอยู่เดิมยังไม่ได้ระบุ ประเภทการนำเข้าข้อมูลเงิน จึงไม่เข้าตัวกรองนี้ แจ้งเจ้าหน้าที่ของหน่วยงานให้ระบุ หรือเลือก ทุกประเภท เพื่อดูยอดรวม"}
+        actions={actions}
+      />
+    );
+  }
+  return (
+    <EmptyHint
+      icon="info"
+      title="ไม่มีรายการที่คิดค่าเสื่อมราคาตามตัวกรองนี้"
+      description="รายงานนับเฉพาะครุภัณฑ์ที่มีมูลค่าและวันที่ได้มาครบ และได้มาไม่เกินสิ้นเดือนที่เลือก ลองเลือกเดือนหรือหน่วยงานอื่น หรือเติมข้อมูลที่ยังขาด"
+      actions={canFixData ? [
+        { href: "/data-quality?check=price#incomplete", label: "รายการที่ยังไม่มีมูลค่า", icon: "check" },
+        { href: "/data-quality?check=date#incomplete", label: "รายการที่ยังไม่มีวันที่ได้มา", icon: "check" },
+      ] : []}
+    />
+  );
+}
+
 /** รายงานประจำเดือนของครุภัณฑ์: ตัวกรอง (เดือน / ประเภทการนำเข้าข้อมูลเงิน / หน่วยงาน) + ตัวอย่างสรุป + ปุ่ม Excel / PDF */
-export function MonthlyReportView({ report, scopeLabel, monthValue, maxMonth, query, facilityId, facilities }: Props) {
+export function MonthlyReportView({ report, scopeLabel, monthValue, maxMonth, query, facilityId, facilities, canFixData = false }: Props) {
   const note = excludedNote(report);
   const used = report.summary.filter((row) => row.count > 0);
   return (
@@ -74,7 +113,7 @@ export function MonthlyReportView({ report, scopeLabel, monthValue, maxMonth, qu
             </thead>
             <tbody className="divide-y divide-black/5">
               {used.length === 0 ? (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-[var(--muted)]">ไม่มีรายการที่คิดค่าเสื่อมราคาตามตัวกรองนี้</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8"><EmptyMonthlyReport report={report} monthValue={monthValue} facilityId={facilityId} canFixData={canFixData} /></td></tr>
               ) : used.map((row) => (
                 <tr key={row.categoryId}>
                   <td className="px-4 py-2.5">{row.label}</td>

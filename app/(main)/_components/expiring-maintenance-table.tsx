@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { assetTypeLabel, isItAsset } from "@/lib/asset-policy";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/date-format";
@@ -225,7 +226,7 @@ export function ExpiringMaintenanceTable({
             ]}
             csvName="สัญญา-MA-ใกล้หมดอายุ-ATACS"
             csvHeaders={["คงเหลือ (วัน)", "ทรัพย์สิน", "เลขทะเบียน", "หน่วยงาน", "อำเภอ", "ประเภท", "วันหมดอายุ", "สถานะ"]}
-            emptyText="ไม่พบรายการตามเงื่อนไข"
+            emptyText={<EmptyHint icon="search" title="ไม่พบสัญญาที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง เพื่อดูทุกสัญญาที่ใกล้หมดอายุ" />}
             bare
           />
         </div>

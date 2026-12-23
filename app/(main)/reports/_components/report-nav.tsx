@@ -38,11 +38,11 @@ export function ReportNav({ view, fiscalYear, currentFiscalYear }: Props) {
   const current = reportInfo(view);
   return (
     <nav aria-label="เลือกรายงาน" className="space-y-4">
-      <div className="md:hidden">
+      <div data-staff-tour="report-menu" className="md:hidden">
         <ReportViewSelect view={view} fiscalYear={fiscalYear} currentFiscalYear={currentFiscalYear} />
       </div>
 
-      <div data-report-menu className="hidden gap-4 md:grid md:grid-cols-2 2xl:grid-cols-4">
+      <div data-report-menu data-staff-tour="report-menu" className="hidden gap-4 md:grid md:grid-cols-2 2xl:grid-cols-4">
         {REPORT_VIEW_GROUPS.map((group) => (
           <section key={group.label} aria-labelledby={`report-group-${group.views[0].key}`} className="flex flex-col gap-2">
             <div className="px-1">

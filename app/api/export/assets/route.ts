@@ -15,6 +15,9 @@ import { hasPermission } from "@/lib/role-permissions";
 import { readRequestIp, recordSecurityEvent } from "@/lib/security";
 import { todayBangkok } from "@/lib/local-date";
 import { userFacingError } from "@/lib/schema-errors";
+import { qualityCheck } from "@/lib/data-quality";
+import { listIncompleteAssets } from "@/lib/data-quality-db";
+import { getAssetFacilityScopeIds } from "@/lib/facility-scope";
 
 
 
@@ -156,7 +159,19 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     return NextResponse.json({ error: userFacingError(error, "ตัวกรองไม่ถูกต้อง") }, { status: 400 });
   }
-  const assets = await listAssets({ ...filter, facilityId });
+  // E2: ?missing=<หัวข้อ> ส่งออกเฉพาะรายการที่ยังขาดข้อมูลหัวข้อนั้น (เงื่อนไขเดียวกับหน้าความครบถ้วน) แก้ใน Excel แล้วนำเข้ากลับ
+  const missingKey = searchParams.get("missing");
+  const missingCheck = missingKey ? qualityCheck(missingKey) : null;
+  if (missingKey && !missingCheck) return NextResponse.json({ error: "ไม่รู้จักหัวข้อข้อมูลที่ขาด" }, { status: 400 });
+  let missingIds: Set<number> | null = null;
+  if (missingCheck) {
+    const scopeIds = getAssetFacilityScopeIds(user);
+    const facilityScope = facilityId ? [facilityId] : scopeIds === undefined ? null : scopeIds ?? [];
+    const incomplete = await listIncompleteAssets(missingCheck.key, facilityScope, 2000);
+    missingIds = new Set((incomplete?.rows ?? []).map((row) => row.id));
+  }
+  const listed = await listAssets({ ...filter, facilityId });
+  const assets = missingIds ? listed.filter((asset) => missingIds.has(asset.id)) : listed;
   const canViewNetwork = await hasPermission(user.role, "assets.network.view");
 
   const rows = assets.map((asset) => [
@@ -204,5 +219,5 @@ export async function GET(req: NextRequest) {
 
   const today = todayBangkok();
   // ไฟล์ส่งออกใช้หัวคอลัมน์ภาษาไทยเหมือนไฟล์ต้นแบบ แก้แล้วนำเข้ากลับได้ทันที
-  return csvResponse([IMPORT_THAI_HEADERS, ...rows], `atacs-assets-${today}.csv`);
+  return csvResponse([IMPORT_THAI_HEADERS, ...rows], missingCheck ? `atacs-fill-${missingCheck.key}-${today}.csv` : `atacs-assets-${today}.csv`);
 }

@@ -96,7 +96,7 @@ export default async function AuditLogPage({ searchParams }: AuditPageProps) {
         </div>
       </section>
 
-      <form method="GET" action={withBasePath("/admin/audit/")} className="glass-panel grid gap-2 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
+      <form method="GET" action={withBasePath("/admin/audit/")} data-staff-tour="audit-filter" className="glass-panel grid gap-2 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
         <div className="relative sm:col-span-2 lg:col-span-1">
           <AppIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
           <input

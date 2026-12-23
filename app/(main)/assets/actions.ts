@@ -22,6 +22,8 @@ import { canManageAssetRecord, canMutateAssets } from "@/lib/permissions";
 import { hasPermission, type AppRole } from "@/lib/role-permissions";
 import { assetNotDeletedSql, hasAssetSoftDelete } from "@/lib/asset-soft-delete";
 import { todayBangkok } from "@/lib/local-date";
+import { parseBulkAssetPatch } from "@/lib/asset-bulk";
+import { executeStatement } from "@/lib/mysql";
 
 async function requireAuth() {
   const user = await getCurrentUser();
@@ -383,4 +385,50 @@ export async function restoreAssetAction(id: number): Promise<string | null> {
     return userFacingError(err, "เกิดข้อผิดพลาด กรุณาลองใหม่");
   }
   return null;
+}
+
+export type BulkAssetResult = { ok: boolean; message: string };
+
+/**
+ * E1: แก้ไขประเภทการนำเข้าข้อมูลเงิน / แหล่งเงิน / วิธีการได้มา ของหลายรายการพร้อมกัน
+ * ตรวจสิทธิ์ทีละรายการตามหน่วยงานของครุภัณฑ์ รายการที่ไม่มีสิทธิ์หรือถูกลบแล้วจะถูกข้าม และบันทึก audit ทุกรายการ
+ */
+export async function bulkUpdateAssetsAction(fd: FormData): Promise<BulkAssetResult> {
+  const user = await getCurrentUser();
+  if (!user || !canMutateAssets(user)) return { ok: false, message: "คุณไม่มีสิทธิ์แก้ไขทรัพย์สิน" };
+  if (!(await hasPermission(user.role, "assets.update"))) return { ok: false, message: "สิทธิ์การแก้ไขทรัพย์สินถูกปิดใช้งาน" };
+  const parsed = parseBulkAssetPatch(fd);
+  if (parsed.error !== undefined) return { ok: false, message: parsed.error };
+
+  try {
+    const notDeleted = await assetNotDeletedSql("a");
+    const placeholders = parsed.ids.map(() => "?").join(",");
+    type Row = RowDataPacket & { id: number; facility_id: number; asset_name: string };
+    const rows = await selectRows<Row>(
+      `SELECT a.id, s.facility_id, a.asset_name FROM information_assets a JOIN information_asset_surveys s ON s.id = a.survey_id WHERE a.id IN (${placeholders}) AND ${notDeleted}`,
+      parsed.ids,
+    );
+    const allowed = rows.filter((row) => canManageAssetRecord(user, row.facility_id));
+    if (allowed.length === 0) return { ok: false, message: "ไม่มีรายการที่คุณแก้ไขได้ในรายการที่เลือก" };
+
+    const columns = Object.keys(parsed.patch) as (keyof typeof parsed.patch)[];
+    const ids = allowed.map((row) => row.id);
+    await executeStatement(
+      `UPDATE information_assets SET ${columns.map((column) => `${column} = ?`).join(", ")}, updated_by = ? WHERE id IN (${ids.map(() => "?").join(",")})`,
+      [...columns.map((column) => parsed.patch[column]), user.fullName, ...ids],
+    );
+    const summary = parsed.labels.join(", ");
+    for (const row of allowed) {
+      await writeAuditLogSafe({ userId: user.id, userName: user.fullName, action: "update", entity: "information_assets", entityId: row.id, summary: `แก้ไขหลายรายการ: ${row.asset_name} — ${summary}` });
+    }
+    revalidatePath("/assets");
+    revalidatePath("/data-quality");
+    revalidatePath("/reports");
+    for (const facilityId of new Set(allowed.map((row) => row.facility_id))) revalidatePath(`/facilities/${facilityId}`);
+    const skipped = parsed.ids.length - allowed.length;
+    return { ok: true, message: `บันทึกแล้ว ${allowed.length.toLocaleString("th-TH")} รายการ (${summary})${skipped ? ` · ข้าม ${skipped} รายการที่ไม่มีสิทธิ์หรือถูกลบแล้ว` : ""}` };
+  } catch (error) {
+    if (isMissingSchemaError(error)) return { ok: false, message: "ฐานข้อมูลยังไม่มีคอลัมน์ที่ต้องใช้ กรุณาให้ผู้ดูแลระบบอัปเดตฐานข้อมูล" };
+    return { ok: false, message: userFacingError(error, "บันทึกไม่สำเร็จ") };
+  }
 }

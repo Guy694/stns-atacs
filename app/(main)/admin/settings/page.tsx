@@ -197,7 +197,7 @@ export default async function AdminSettingsPage() {
         </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-staff-tour="settings-menu" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {allowedSections.map((s) =>
           s.href ? (
             <Link

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { ASSET_CLASS_OPTIONS } from "@/lib/asset-classes";
 import { filterValuationAssets } from "@/lib/valuation-sheet";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
@@ -355,8 +356,7 @@ export default async function ReportsPage({ searchParams }: Props) {
           {expiring.length === 0 ? (
             <div className="relative isolate overflow-hidden p-10 text-center text-[var(--muted)]">
               <PhotoBackdrop image="office-desk" fade="bottom" />
-              <AppIcon name="check" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-              <p>ไม่มีทรัพย์สินใกล้หมดอายุ MA ในช่วง 90 วัน</p>
+              <EmptyHint icon="check" title="ไม่มีทรัพย์สินใกล้หมดอายุ MA ในช่วง 90 วัน" description="นับจากวันสิ้นสุดสัญญาบำรุงรักษาที่บันทึกในทะเบียน รายการที่ยังไม่ได้กรอกวันสิ้นสุดสัญญาจะไม่แสดงที่นี่" />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -407,8 +407,7 @@ export default async function ReportsPage({ searchParams }: Props) {
           {brokenList.length === 0 ? (
 <div className="relative isolate overflow-hidden p-10 text-center text-[var(--muted)]">
               <PhotoBackdrop image="office-desk" fade="bottom" />
-              <AppIcon name="check" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-              <p>ไม่มีทรัพย์สินชำรุดหรือไม่ใช้งาน</p>
+              <EmptyHint icon="check" title="ไม่มีทรัพย์สินชำรุดหรือไม่ใช้งาน" description="เมื่อเปลี่ยนสถานะครุภัณฑ์เป็น ชำรุด หรือ ไม่ใช้งาน ในหน้ารายละเอียด รายการจะแสดงที่นี่" />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -494,8 +493,12 @@ export default async function ReportsPage({ searchParams }: Props) {
           {replacementPlan.items.length === 0 ? (
 <div className="relative isolate overflow-hidden p-10 text-center text-[var(--muted)]">
               <PhotoBackdrop image="office-desk" fade="bottom" />
-              <AppIcon name="check" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-              <p>ยังไม่มีครุภัณฑ์ที่เข้าเกณฑ์จัดหาทดแทน</p>
+              <EmptyHint
+                icon="check"
+                title="ยังไม่มีครุภัณฑ์ที่เข้าเกณฑ์จัดหาทดแทน"
+                description="ประเมินจากอายุการใช้งาน วันที่ได้มา และสถานะ รายการที่ยังไม่มีวันที่ได้มาจะประเมินไม่ได้"
+                actions={canMutate ? [{ href: "/data-quality?check=date#incomplete", label: "รายการที่ยังไม่มีวันที่ได้มา", icon: "check" }] : []}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -648,7 +651,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                   </tr>
                 ))}
                 {depreciationRollup.rows.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีข้อมูลในปีงบประมาณนี้</td></tr>
+                  <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีข้อมูลในปีงบประมาณนี้ — ลองเลือกปีงบประมาณอื่นด้านบน</td></tr>
                 )}
               </tbody>
               <tfoot className="border-t-2 border-[var(--line)] bg-[var(--neutral-bg)] font-semibold">
@@ -680,6 +683,7 @@ export default async function ReportsPage({ searchParams }: Props) {
           query={monthlyLoaded.query}
           facilityId={monthlyLoaded.facilityId}
           facilities={monthlyFacilities}
+          canFixData={canMutate}
         />
       )}
 
@@ -727,7 +731,17 @@ export default async function ReportsPage({ searchParams }: Props) {
                 </thead>
                 <tbody className="divide-y divide-black/4">
                   {valuationReport.rows.length === 0 ? (
-                    <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ยังไม่มีรายการที่มีราคาและวันที่ได้มาครบสำหรับคิดค่าเสื่อม</td></tr>
+                    <tr><td colSpan={7} className="px-4 py-8">
+                      <EmptyHint
+                        icon="info"
+                        title="ยังไม่มีรายการที่มีราคาและวันที่ได้มาครบสำหรับคิดค่าเสื่อม"
+                        description={canMutate ? "เติมมูลค่าที่ได้มาและวันที่ได้มาในทะเบียน แล้วกลับมาดูรายงานนี้อีกครั้ง" : "แจ้งเจ้าหน้าที่ของหน่วยงานให้เติมมูลค่าที่ได้มาและวันที่ได้มาในทะเบียน หรือลองเปลี่ยนตัวกรองด้านบน"}
+                        actions={canMutate ? [
+                          { href: "/data-quality?check=price#incomplete", label: "รายการที่ยังไม่มีมูลค่า", icon: "check" },
+                          { href: "/data-quality?check=date#incomplete", label: "รายการที่ยังไม่มีวันที่ได้มา", icon: "check" },
+                        ] : []}
+                      />
+                    </td></tr>
                   ) : valuationReport.rows.map((row) => (
                     <tr key={row.categoryId ?? "none"}>
                       <td className="px-4 py-2.5">{row.categoryId ? `${row.categoryId}. ` : ""}{row.categoryLabel}</td>
@@ -810,7 +824,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                   <th className="px-4 py-2.5 text-center font-medium">สถานะ</th><th className="px-4 py-2.5 text-left font-medium">ผู้ซ่อม</th><th className="px-4 py-2.5 text-right font-medium">ค่าใช้จ่าย</th>
                 </tr></thead>
                 <tbody className="divide-y divide-black/4">
-                  {repairList.rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีงานซ่อมในปีงบประมาณนี้</td></tr> : repairPage.rows.map((row, rowIndex) => (
+                  {repairList.rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีงานซ่อมในปีงบประมาณนี้ — ลองเลือกปีงบประมาณอื่น ส่วนงานที่ยังค้างดูได้ที่เมนูงานซ่อมบำรุง</td></tr> : repairPage.rows.map((row, rowIndex) => (
                     <tr key={row.id}>
                       <td className="px-4 py-2.5 text-right tabular-nums text-[var(--muted)]">{(repairPage.start + rowIndex).toLocaleString("th-TH")}</td>
                       <td className="px-4 py-2.5"><Link href={`/repairs/${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link><p className="text-xs text-[var(--muted)]">{formatThaiDate(row.reportedAt)}</p></td>
@@ -841,7 +855,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                 <th className="px-4 py-2.5 text-left font-medium">ไป</th><th className="px-4 py-2.5 text-left font-medium">เอกสาร / เหตุผล</th><th className="px-4 py-2.5 text-left font-medium">ผู้บันทึก</th>
               </tr></thead>
               <tbody className="divide-y divide-black/4">
-                {transferList.rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีการโอนย้ายในปีงบประมาณนี้</td></tr> : transferPage.rows.map((row, rowIndex) => (
+                {transferList.rows.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีการโอนย้ายในปีงบประมาณนี้ — ลองเลือกปีงบประมาณอื่น</td></tr> : transferPage.rows.map((row, rowIndex) => (
                   <tr key={row.id} className="align-top">
                     <td className="px-4 py-2.5 text-right tabular-nums text-[var(--muted)]">{(transferPage.start + rowIndex).toLocaleString("th-TH")}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs">{formatThaiDate(row.transferDate)}</td>
@@ -884,7 +898,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                     <th className="px-4 py-2.5 text-right font-medium">ราคาทุน</th><th className="px-4 py-2.5 text-right font-medium">มูลค่าสุทธิ</th><th className="px-4 py-2.5 text-center font-medium">สถานะ</th><th className="px-4 py-2.5 text-left font-medium">หนังสืออนุมัติ</th>
                   </tr></thead>
                   <tbody className="divide-y divide-black/4">
-                    {disposalList.rows.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีคำขอในปีงบประมาณนี้</td></tr> : disposalPage.rows.map((row, rowIndex) => (
+                    {disposalList.rows.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-[var(--muted)]">ไม่มีคำขอจำหน่ายในปีงบประมาณนี้ — ลองเลือกปีงบประมาณอื่น</td></tr> : disposalPage.rows.map((row, rowIndex) => (
                       <tr key={row.id}>
                         <td className="px-4 py-2.5 text-right tabular-nums text-[var(--muted)]">{(disposalPage.start + rowIndex).toLocaleString("th-TH")}</td>
                         <td className="px-4 py-2.5"><Link href={`/disposal?requestId=${row.id}`} className="font-mono text-xs font-semibold text-[var(--primary)] hover:underline">#{row.id}</Link><p className="text-xs text-[var(--muted)]">{formatThaiDate(row.requestedAt)}</p></td>

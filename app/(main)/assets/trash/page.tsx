@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { hasAssetSoftDelete } from "@/lib/asset-soft-delete";
 import { listAllFacilitiesForSelect, listDeletedAssets } from "@/lib/assets";
@@ -104,10 +105,22 @@ export default async function AssetTrashPage({ searchParams }: Props) {
               </h2>
             </div>
             {rows.length === 0 ? (
-              <div className="relative isolate overflow-hidden px-5 py-12 text-center text-sm text-[var(--muted)]">
+              <div className="relative isolate overflow-hidden px-5 py-12">
                 <PhotoBackdrop image="office-desk" fade="bottom" />
-                <AppIcon name="trash" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-                <p>{filtered ? "ไม่พบทรัพย์สินที่ถูกลบตามเงื่อนไขที่ค้นหา" : "ถังขยะว่าง — ไม่มีทรัพย์สินที่ถูกลบ"}</p>
+                {filtered ? (
+                  <EmptyHint
+                    icon="search"
+                    title="ไม่พบทรัพย์สินที่ถูกลบตามเงื่อนไขที่ค้นหา"
+                    description="ลองเปลี่ยนคำค้นหาหรือหน่วยงาน หรือล้างตัวกรองเพื่อดูทุกรายการในถังขยะ"
+                    actions={[{ href: "/assets/trash/", label: "ล้างตัวกรอง", icon: "close" }]}
+                  />
+                ) : (
+                  <EmptyHint
+                    icon="trash"
+                    title="ไม่มีรายการที่ถูกลบ"
+                    description="เมื่อลบทรัพย์สินออกจากทะเบียน รายการจะมาอยู่ที่นี่ และกู้คืนกลับเข้าทะเบียนได้"
+                  />
+                )}
               </div>
             ) : (
               <TrashTable rows={tableRows} canRestore={canRestore} />

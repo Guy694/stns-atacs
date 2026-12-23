@@ -284,7 +284,7 @@ export default async function SecurityDashboardPage({ searchParams }: Props) {
       {data && (
         <>
           {/* ---------- KPI ---------- */}
-          <section aria-label={`สรุป ${windowLabel}`} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <section aria-label={`สรุป ${windowLabel}`} data-staff-tour="security-summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <SummaryCard icon="user" image="office-desk" label={`เข้าสู่ระบบสำเร็จ (${windowLabel})`} value={n(data.kpi.loginSuccess)} tone="success" />
             <SummaryCard icon="key" image="meeting-room" label="รหัสผ่านไม่ถูกต้อง" value={n(data.kpi.loginFailed)} tone={data.kpi.loginFailed ? "warning" : "neutral"} />
             <SummaryCard icon="shield" image="it-storage" label="ถูกล็อกชั่วคราว" value={n(data.kpi.lockouts)} tone={data.kpi.lockouts ? "danger" : "neutral"} />

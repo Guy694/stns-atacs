@@ -23,6 +23,7 @@ import { listAssetLocations } from "@/lib/asset-locations";
 import { MoreMenu, type MoreMenuItem } from "@/app/_components/ui/more-menu";
 import { assetListColumns, assetTypeDetail, moneyTypeLabel } from "@/lib/asset-list-view";
 import ImportExcelModal from "./_components/import-excel-modal";
+import { BulkAssetBar, BulkAssetCheckbox, BulkSelectAll } from "./_components/bulk-asset-edit";
 
 type AssetsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -178,6 +179,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
   const moreItems: MoreMenuItem[] = [
     ...(canCreateAsset ? [{ href: "/assets/add-guide/", label: "คู่มือเพิ่มครุภัณฑ์", icon: "file-text" as const, title: "ขั้นตอนเพิ่มครุภัณฑ์แต่ละประเภท ทั้งแบบฟอร์มและ CSV" }] : []),
     ...(canManageSubtypes ? [{ href: "/assets/subtypes", label: "จัดการประเภทย่อย", icon: "tag" as const }] : []),
+    { href: "/data-quality/", label: "ตรวจความครบถ้วน / ไฟล์เติมข้อมูล", icon: "check" as const },
     ...(isAdmin ? [{ href: "/assets/trash/", label: "ถังขยะ (กู้คืนรายการที่ลบ)", icon: "trash" as const }] : []),
   ];
   // A3: คอลัมน์ IP / MA แสดงเมื่อหน้านี้มีข้อมูลอย่างน้อย 1 รายการ
@@ -185,6 +187,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
     assets.map((asset) => ({ ...asset, privateIp: isItAsset(asset) && canSeeSensitiveAssetNetwork(user, asset.facilityId) ? asset.privateIp : "" })),
     { canViewIp: canViewNetworkByPolicy },
   );
+  const canBulkEdit = canUpdateAssetByPolicy && assets.some((asset) => canManageAsset(user, asset.facilityId));
   const priceFormat = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 });
   const th = (key: string, label: string) => (
     <SortableTh key={key} label={label} sortKey={key} sort={columnSort} href={sortHref("/assets", params, key, columnSort)} className="whitespace-nowrap px-3 py-2 font-medium" />
@@ -223,7 +226,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
                 updaterName={user.fullName}
                 mode="create"
               >
-                <button type="button" className="primary-action whitespace-nowrap">
+                <button type="button" data-staff-tour="asset-add" className="primary-action whitespace-nowrap">
                   <AppIcon name="plus" className="h-4 w-4" /> เพิ่มทรัพย์สิน
                 </button>
               </AssetFormModal>
@@ -234,6 +237,8 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
 
       <AssetFilters key={JSON.stringify(pageQuery)} values={pageQuery} resetHref="/assets" subtypes={subtypes} deviceTypes={deviceTypes} facilities={facilitiesForSelect} districts={districtOptions} workGroups={workGroups} paginate columnSort={columnSortOption(columnSort, { reg: "เลขทะเบียน", name: "ชื่อทรัพย์สิน", facility: "หน่วยงาน", type: "ประเภท", status: "สถานะ", ...(canViewNetworkByPolicy ? { ip: "IP" } : {}), ma: "MA หมด" })} />
 
+      <div data-bulk-scope="assets" className="flex flex-col gap-6">
+      {canBulkEdit && <BulkAssetBar scope="assets" />}
       {/* Table by district */}
       {Object.entries(byDistrict).map(([district, items]) => (
         <div key={district} className="glass-panel overflow-hidden rounded-2xl">
@@ -252,7 +257,8 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
               return (
                 <li key={asset.id} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    {canBulkEdit && canEdit && <span className="pt-0.5"><BulkAssetCheckbox assetId={asset.id} assetName={asset.assetName} /></span>}
+                    <div className="min-w-0 flex-1">
                       <Link href={`/assets/${asset.id}`} className="font-semibold leading-snug text-[var(--accent-strong)] underline-offset-4 hover:underline">
                         {asset.assetName}
                       </Link>
@@ -311,6 +317,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-black/6 bg-stone-50/60 text-xs text-[var(--muted)]">
+                  {canBulkEdit && <th className="w-10 px-3 py-2"><BulkSelectAll scope="assets" /></th>}
                   <th className="w-12 whitespace-nowrap px-3 py-2 text-right font-medium">ลำดับ</th>
                   {th("reg", "เลขทะเบียน")}
                   {th("name", "ชื่อทรัพย์สิน")}
@@ -327,6 +334,7 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
               <tbody className="divide-y divide-black/4">
                 {items.map((asset) => (
                   <tr key={asset.id} className="hover:bg-white/50 transition">
+                    {canBulkEdit && <td className="px-3 py-2">{canManageAsset(user, asset.facilityId) && <BulkAssetCheckbox assetId={asset.id} assetName={asset.assetName} />}</td>}
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--muted)]">{(rowNumber.get(asset.id) ?? 0).toLocaleString("th-TH")}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <Link href={`/assets/${asset.id}`} className="font-mono text-xs text-[var(--accent)] hover:underline">
@@ -392,6 +400,8 @@ export default async function AssetsPage({ searchParams }: AssetsPageProps) {
           </div>
         </div>
       ))}
+
+      </div>
 
       {assets.length === 0 && (
         <div className="glass-panel relative isolate flex flex-col items-center overflow-hidden rounded-2xl px-6 py-14 text-center">

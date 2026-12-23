@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { listLoans, type AssetLoan } from "@/lib/asset-loans";
@@ -105,7 +106,7 @@ export default async function LoansPage({ searchParams }: Props) {
           <h1 data-staff-tour="loans" className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="repeat" className="h-7 w-7 text-[var(--primary)]" /> ยืม-คืนครุภัณฑ์</h1>
           <p className="mt-1 text-sm text-[var(--muted)]">ครุภัณฑ์ที่ให้หน่วยงานหรือบุคคลอื่นยืมใช้ชั่วคราว กำหนดคืน และสภาพเมื่อรับคืน</p>
         </div>
-        {canManage && <Link href="/loans/new" className="primary-action"><AppIcon name="plus" className="h-4 w-4" /> บันทึกการยืม</Link>}
+        {canManage && <Link href="/loans/new" data-staff-tour="loans-new" className="primary-action"><AppIcon name="plus" className="h-4 w-4" /> บันทึกการยืม</Link>}
       </div>
 
       {!active.schemaReady ? (
@@ -119,8 +120,14 @@ export default async function LoansPage({ searchParams }: Props) {
             {active.rows.length === 0 ? (
               <div className="relative isolate overflow-hidden px-5 py-10 text-center text-sm text-[var(--muted)]">
                 <PhotoBackdrop image="office-desk" fade="bottom" />
-                <AppIcon name="repeat" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-                <p>ไม่มีครุภัณฑ์ที่ถูกยืมอยู่</p>
+                <EmptyHint
+                  icon="repeat"
+                  title="ไม่มีครุภัณฑ์ที่ถูกยืมอยู่"
+                  description={canManage
+                    ? "เมื่อให้หน่วยงานหรือบุคคลอื่นยืมใช้ชั่วคราว กด บันทึกการยืม แล้วระบุผู้ยืมและกำหนดคืน รายการจะแสดงที่นี่จนกว่าจะรับคืน"
+                    : "รายการยืมจะแสดงที่นี่เมื่อเจ้าหน้าที่ของหน่วยงานบันทึกการยืม"}
+                  actions={canManage ? [{ href: "/loans/new", label: "บันทึกการยืม", icon: "plus", primary: true }] : []}
+                />
               </div>
             ) : (
               <ul className="divide-y divide-black/5">
@@ -154,8 +161,11 @@ export default async function LoansPage({ searchParams }: Props) {
             {returned.length === 0 ? (
               <div className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-10 text-center text-sm text-[var(--muted)]">
                 <PhotoBackdrop image="office-desk" fade="bottom" />
-                <AppIcon name="history" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-                <p>ยังไม่มีประวัติการคืน</p>
+                <EmptyHint
+                  icon="history"
+                  title="ยังไม่มีประวัติการคืน"
+                  description="เมื่อกดรับคืนในรายการ กำลังถูกยืม ด้านบน พร้อมระบุสภาพ ประวัติจะแสดงที่นี่"
+                />
               </div>
             ) : (
               <DataTable
@@ -171,7 +181,7 @@ export default async function LoansPage({ searchParams }: Props) {
                 ]}
                 csvName="ประวัติการคืนครุภัณฑ์-ATACS"
                 csvHeaders={HISTORY_CSV_HEADERS}
-                emptyText="ไม่พบประวัติการคืนที่ตรงกับเงื่อนไข"
+                emptyText={<EmptyHint icon="search" title="ไม่พบประวัติการคืนที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง" />}
               />
             )}
             {history.rows.length >= LIST_CAP && (

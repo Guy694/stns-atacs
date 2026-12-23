@@ -42,6 +42,7 @@ export default async function AgentDownloadPage() {
           <p className="mt-1 text-sm text-[var(--muted)]">กรุณาติดต่อผู้ดูแลระบบเพื่อกำหนดหน่วยงานที่สังกัดก่อน</p>
         </div>
       ) : (
+        <div data-staff-tour="agent-install">
         <InstallCommandPanel
           facilities={facilities.map((facility) => ({
             id: facility.id,
@@ -53,6 +54,7 @@ export default async function AgentDownloadPage() {
           workGroups={workGroups.map((group) => ({ id: group.id, facilityId: group.facilityId, workGroupName: group.workGroupName }))}
           getCommand={getDownloadInstallCommand}
         />
+        </div>
       )}
 
       <section className="glass-panel rounded-2xl px-5 py-4">

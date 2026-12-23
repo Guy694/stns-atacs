@@ -48,7 +48,7 @@ export default async function ScanPage() {
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4">
       <header className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-5">
         <PhotoBackdrop image="it-storage" opacity="opacity-[0.12]" fade="left" />
-        <h1 className="section-title text-2xl font-semibold sm:text-3xl">สแกน QR ครุภัณฑ์</h1>
+        <h1 data-staff-tour="scan" className="section-title text-2xl font-semibold sm:text-3xl">สแกน QR ครุภัณฑ์</h1>
         <p className="mt-1 max-w-md text-sm text-[var(--muted)]">
           สแกนสติ๊กเกอร์เพื่อเปิดข้อมูลครุภัณฑ์ ถ้ามีรอบตรวจนับเปิดอยู่ หน้าครุภัณฑ์จะมีปุ่ม “พบ” ให้บันทึกทันที
         </p>

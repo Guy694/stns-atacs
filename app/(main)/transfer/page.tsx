@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
@@ -159,11 +160,11 @@ export default async function TransferPage({ searchParams }: Props) {
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <div className="relative isolate overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)] px-5 py-5 sm:px-6">
         <PhotoBackdrop image="it-storage" fade="left" />
-        <h1 className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="repeat" className="h-7 w-7 text-[var(--primary)]" /> โอนย้ายทรัพย์สิน</h1>
+        <h1 data-staff-tour="transfer" className="section-title flex items-center gap-2 text-3xl font-semibold"><AppIcon name="repeat" className="h-7 w-7 text-[var(--primary)]" /> โอนย้ายทรัพย์สิน</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">ค้นหาทรัพย์สินที่ต้องการโอนย้าย แล้วระบุหน่วยงานปลายทาง</p>
       </div>
 
-      <form method="GET" className="glass-panel flex gap-3 rounded-2xl p-4">
+      <form method="GET" data-staff-tour="transfer-search" className="glass-panel flex gap-3 rounded-2xl p-4">
         <label htmlFor="transfer-search" className="sr-only">ค้นหาทรัพย์สิน</label>
         <input
           id="transfer-search"
@@ -181,8 +182,12 @@ export default async function TransferPage({ searchParams }: Props) {
       {q && results.length === 0 && (
         <div className="glass-panel relative isolate overflow-hidden rounded-2xl p-10 text-center text-[var(--muted)]">
           <PhotoBackdrop image="it-storage" fade="bottom" />
-          <AppIcon name="search" className="mx-auto mb-3 h-8 w-8 text-[var(--primary)]" />
-          <p>ไม่พบทรัพย์สินที่ตรงกับ &quot;{q}&quot;</p>
+          <EmptyHint
+            icon="search"
+            title={`ไม่พบทรัพย์สินที่ตรงกับ “${q}”`}
+            description="ตรวจตัวสะกด หรือลองค้นด้วยเลขทะเบียนบางส่วน ทรัพย์สินที่จำหน่ายหรือสูญหายแล้วโอนย้ายไม่ได้"
+            actions={[{ href: "/transfer", label: "ล้างคำค้นหา", icon: "close" }]}
+          />
         </div>
       )}
 
@@ -241,8 +246,11 @@ export default async function TransferPage({ searchParams }: Props) {
         ) : recent.rows.length === 0 ? (
           <div className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-10 text-center text-sm text-[var(--muted)]">
             <PhotoBackdrop image="office-desk" fade="bottom" />
-            <AppIcon name="history" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-            <p>ยังไม่มีการโอนย้าย</p>
+            <EmptyHint
+              icon="history"
+              title="ยังไม่มีการโอนย้าย"
+              description="ค้นหาทรัพย์สินในช่องด้านบน แล้วกด โอนย้ายทรัพย์สินนี้ เพื่อบันทึกการโอนครั้งแรก ประวัติจะแสดงที่นี่"
+            />
           </div>
         ) : (
           <DataTable
@@ -257,7 +265,7 @@ export default async function TransferPage({ searchParams }: Props) {
             ]}
             csvName="ประวัติการโอนย้าย-ATACS"
             csvHeaders={CSV_HEADERS}
-            emptyText="ไม่พบการโอนย้ายที่ตรงกับเงื่อนไข"
+            emptyText={<EmptyHint icon="search" title="ไม่พบการโอนย้ายที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง" />}
           />
         )}
         {recent.rows.length >= LIST_CAP && (

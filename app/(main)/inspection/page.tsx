@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { ActionIconLink } from "@/app/_components/ui/action-icon-button";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
@@ -189,7 +190,7 @@ export default async function InspectionPage({
             เปิดรอบตรวจนับตามช่วงวันที่ และติดตามรายการที่ตรวจแล้วกับรายการคงเหลือของแต่ละหน่วยบริการ
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div data-staff-tour="inspection-new" className="flex flex-wrap gap-2">
           <Link href="/inspection/coverage" className="secondary-action gap-2">
             <AppIcon name="layers" className="h-4 w-4" /> ความครอบคลุมประจำปี
           </Link>
@@ -225,9 +226,17 @@ export default async function InspectionPage({
         <div className="glass-panel rounded-2xl overflow-hidden">
           <div className="relative isolate overflow-hidden py-16 text-center" style={{ color: "var(--muted)" }}>
             <PhotoBackdrop image="office-desk" fade="bottom" />
-            <AppIcon name="clipboard-check" className="mx-auto mb-3 h-10 w-10 text-[var(--primary)]" />
-            <p className="font-semibold">ยังไม่มีรอบการตรวจนับ</p>
-            <p className="text-sm mt-1">คลิก &quot;เริ่มรอบตรวจนับใหม่&quot; เพื่อบันทึกครั้งแรก</p>
+            <EmptyHint
+              icon="clipboard-check"
+              title="ยังไม่มีรอบการตรวจนับ"
+              description={canMutate
+                ? "เริ่มรอบแรกโดยเลือกหน่วยงาน กลุ่มงาน ช่วงวันที่ และคณะกรรมการตรวจนับ ระบบจะดึงครุภัณฑ์ที่ยังอยู่ในทะเบียนมาให้ตรวจ"
+                : "รอบตรวจนับจะแสดงที่นี่เมื่อเจ้าหน้าที่ของหน่วยงานเปิดรอบ ดูรายการที่ยังไม่อยู่ในรอบได้ที่หน้าความครอบคลุมประจำปี"}
+              actions={[
+                ...(canMutate ? [{ href: "/inspection?view=new", label: "เริ่มรอบตรวจนับใหม่", icon: "plus" as const, primary: true }] : []),
+                { href: "/inspection/coverage", label: "ดูความครอบคลุมประจำปี", icon: "layers" as const },
+              ]}
+            />
           </div>
         </div>
       ) : (
@@ -248,7 +257,7 @@ export default async function InspectionPage({
           ]}
           csvName="รอบตรวจนับ-ATACS"
           csvHeaders={["รอบการตรวจนับ", "กลุ่มงาน", "เปิดเมื่อ", "หน่วยบริการ", "อำเภอ", "ช่วงวันที่", "ผู้เปิดรอบ", "สถานะ", "เช็คแล้ว", "ทั้งหมด", "พบ", "ไม่พบ"]}
-          emptyText="ไม่พบรายการตรวจนับที่ตรงกับเงื่อนไขค้นหา"
+          emptyText={<EmptyHint icon="search" title="ไม่พบรอบตรวจนับที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง เพื่อดูทุกรอบ" />}
         />
       ))}
     </div>

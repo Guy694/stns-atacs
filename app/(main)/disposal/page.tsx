@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { assetStatusLabel, assetStatusTone } from "@/lib/asset-status";
@@ -37,13 +38,12 @@ const REQUEST_COLUMNS: DataTableColumn[] = [
 ];
 const REQUEST_CSV_HEADERS = ["เลขที่คำขอ", "วันที่เสนอ", "ทรัพย์สิน", "เลขทะเบียน", "หน่วยงาน", "ประเภท", "วิธีการจำหน่าย", "มูลค่าสุทธิ (บาท)", "ผู้เสนอ", "สถานะ"];
 
-function RequestTable({ rows: allRows, empty, caption, csvName, statusFilter = false, capped = false }: { rows: DisposalRequest[]; empty: string; caption: string; csvName: string; statusFilter?: boolean; capped?: boolean }) {
+function RequestTable({ rows: allRows, empty, emptyHint, caption, csvName, statusFilter = false, capped = false }: { rows: DisposalRequest[]; empty: string; emptyHint?: string; caption: string; csvName: string; statusFilter?: boolean; capped?: boolean }) {
   if (allRows.length === 0) {
     return (
       <div className="glass-panel relative isolate overflow-hidden rounded-2xl px-5 py-10 text-center text-sm text-[var(--muted)]">
         <PhotoBackdrop image="office-desk" fade="bottom" />
-        <AppIcon name="archive" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-        <p>{empty}</p>
+        <EmptyHint icon="archive" title={empty} description={emptyHint} />
       </div>
     );
   }
@@ -99,7 +99,7 @@ function RequestTable({ rows: allRows, empty, caption, csvName, statusFilter = f
         filters={filters}
         csvName={csvName}
         csvHeaders={REQUEST_CSV_HEADERS}
-        emptyText="ไม่พบคำขอที่ตรงกับเงื่อนไข"
+        emptyText={<EmptyHint icon="search" title="ไม่พบคำขอที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง" />}
       />
       {capped && (
         <p className="px-1 text-xs text-amber-700">แสดงสูงสุด {LIST_CAP.toLocaleString("th-TH")} รายการ ดูรายการทั้งหมดได้ในรายงาน</p>
@@ -364,7 +364,7 @@ export default async function DisposalPage({ searchParams }: Props) {
               <h2 className="font-semibold">คำขอรออนุมัติ <span className="ml-1 text-sm font-normal text-[var(--muted)]">{pendingList.rows.length} รายการ</span></h2>
               {canApprove && <p className="mt-0.5 text-xs text-[var(--muted)]">เลือกหมายเลขคำขอเพื่อพิจารณาอนุมัติหรือไม่อนุมัติ</p>}
             </div>
-            <RequestTable rows={pendingList.rows} empty="ไม่มีคำขอรออนุมัติ" caption="คำขอรออนุมัติ" csvName="คำขอจำหน่ายรออนุมัติ-ATACS" capped={pendingList.rows.length >= LIST_CAP} />
+            <RequestTable rows={pendingList.rows} empty="ไม่มีคำขอรออนุมัติ" emptyHint={canMutate ? "เสนอจำหน่ายได้โดยค้นหาทรัพย์สินในช่องด้านบน แล้วกด ดำเนินการ คำขอจะรอผู้มีสิทธิ์อนุมัติที่นี่" : "คำขอใหม่ที่เจ้าหน้าที่เสนอจำหน่ายจะแสดงที่นี่เพื่อให้พิจารณา"} caption="คำขอรออนุมัติ" csvName="คำขอจำหน่ายรออนุมัติ-ATACS" capped={pendingList.rows.length >= LIST_CAP} />
           </section>
           {awaiting.length > 0 && (
             <section id="awaiting-execution" className="flex flex-col gap-2">
@@ -400,7 +400,7 @@ export default async function DisposalPage({ searchParams }: Props) {
               <h2 className="font-semibold">ผลการพิจารณาล่าสุด</h2>
               <Link href="/reports?view=disposal" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">ดูรายงาน <AppIcon name="arrow-right" className="h-3.5 w-3.5" /></Link>
             </div>
-            <RequestTable rows={decided} empty="ยังไม่มีผลการพิจารณา" caption="ผลการพิจารณาล่าสุด" csvName="ผลการพิจารณาจำหน่าย-ATACS" statusFilter capped={decidedList.rows.length >= LIST_CAP} />
+            <RequestTable rows={decided} empty="ยังไม่มีผลการพิจารณา" emptyHint="เมื่ออนุมัติหรือไม่อนุมัติคำขอ ผลจะแสดงที่นี่ และดูย้อนหลังได้ในรายงานการจำหน่าย" caption="ผลการพิจารณาล่าสุด" csvName="ผลการพิจารณาจำหน่าย-ATACS" statusFilter capped={decidedList.rows.length >= LIST_CAP} />
           </section>
         </>
       )}

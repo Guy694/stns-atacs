@@ -28,6 +28,7 @@ import { AGENT_LIFECYCLE_LABELS } from "@/lib/agent-uninstall";
 import { getCurrentUser } from "@/lib/auth";
 import { listAllFacilitiesForSelect, listAssetsByIds } from "@/lib/assets";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { withBasePath } from "@/lib/base-path";
 import { fiscalYearOf } from "@/lib/asset-valuation";
 import { buildComputerProcurementReport, PROCUREMENT_DECISION_LABELS, PROCUREMENT_REASON_LABELS, type ProcurementReason } from "@/lib/computer-procurement";
@@ -409,7 +410,7 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
       )}
 
       {summary.total > 0 && (
-        <section id="devices" aria-labelledby="devices-heading" className="scroll-mt-24 overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
+        <section id="devices" data-staff-tour="health-devices" aria-labelledby="devices-heading" className="scroll-mt-24 overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
           <div className="flex flex-col gap-3 border-b border-[var(--line)] px-4 pb-3 pt-4 sm:px-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="devices-heading" className="text-base font-semibold text-[var(--foreground)]">
@@ -494,7 +495,7 @@ export default async function AgentMonitorPage({ searchParams }: Props) {
               ]}
               csvName="สุขภาพเครื่องคอมพิวเตอร์-ATACS"
               csvHeaders={["ชื่อเครื่อง", "เลขทะเบียน", "หน่วยงาน", "รุ่นเครื่อง", "ระบบปฏิบัติการ", "ผู้ใช้", "RAM", "ไดรฟ์ระบบ", "ระดับ", "ปัญหาที่พบ", "การเชื่อมต่อ", "ติดต่อล่าสุด", "รุ่น Agent"]}
-              emptyText="ไม่พบเครื่องตามเงื่อนไขที่เลือก"
+              emptyText={<EmptyHint icon="search" title="ไม่พบเครื่องที่ตรงกับคำค้นหาหรือตัวกรองในตาราง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง ในแถบของตาราง" />}
               pageSize={25}
             />
           )}

@@ -6,6 +6,7 @@ import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 import { AppIcon } from "@/app/_components/ui/icon";
 import { EmptyState } from "@/app/(main)/admin/_components/page-hero";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge, activeTone } from "@/app/_components/ui/status-badge";
 import { approveUsersAction } from "@/app/(main)/admin/users/actions";
 import { UserRowActions } from "@/app/(main)/admin/users/_components/user-row-actions";
@@ -298,7 +299,7 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
   return (
     <div className="space-y-10">
       <p aria-live="polite" className="sr-only">{successMessage}</p>
-      <section aria-labelledby="pending-users-heading" className="space-y-4">
+      <section aria-labelledby="pending-users-heading" data-staff-tour="users-pending" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="pending-users-heading" className="text-xl font-semibold">ผู้ลงทะเบียนรออนุมัติ</h2>
@@ -340,7 +341,7 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
             filters={[{ id: "facility", label: "หน่วยงาน", searchable: true }]}
             csvName="ผู้ลงทะเบียนรออนุมัติ-ATACS"
             csvHeaders={["ชื่อ-นามสกุล", "ตำแหน่ง", "Username", "หน่วยงาน"]}
-            emptyText="ไม่พบผู้ลงทะเบียนตามเงื่อนไข"
+            emptyText={<EmptyHint icon="search" title="ไม่พบผู้ลงทะเบียนที่ตรงกับคำค้นหาหรือหน่วยงาน" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง เพื่อดูคำขอทั้งหมดที่รออนุมัติ" />}
           />
         )}
       </section>
@@ -364,7 +365,9 @@ export function UsersManagementClient({ users, facilities, currentUserId, thaidL
           ]}
           csvName="ผู้ใช้งานระบบ-ATACS"
           csvHeaders={["ชื่อ-นามสกุล", "ตำแหน่ง", "Username", "หน่วยงาน", "สิทธิ์", "สถานะ", "เข้าใช้งานล่าสุด"]}
-          emptyText="ไม่พบผู้ใช้งานตามเงื่อนไข — ลองเปลี่ยนคำค้นหา หน่วยงาน หรือสถานะ"
+          emptyText={userRows.length === 0
+            ? <EmptyHint icon="users" title="ยังไม่มีผู้ใช้งานที่อนุมัติแล้ว" description="อนุมัติผู้ลงทะเบียนในตารางด้านบน หรือกดปุ่ม เพิ่มผู้ใช้งาน ที่ด้านบนของหน้า" />
+            : <EmptyHint icon="search" title="ไม่พบผู้ใช้งานตามเงื่อนไข" description="ลองเปลี่ยนคำค้นหา หน่วยงาน หรือสถานะ หรือกด ล้างตัวกรอง" />}
         />
       </section>
     </div>

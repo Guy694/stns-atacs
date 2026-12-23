@@ -71,7 +71,7 @@ export default async function AssetAddGuidePage({ searchParams }: { searchParams
         ))}
       </nav>
 
-      <section id="methods" className="scroll-mt-20 space-y-4">
+      <section id="methods" data-staff-tour="add-guide-methods" className="scroll-mt-20 space-y-4">
         <h2 className="text-xl font-semibold">1. เลือกวิธีเพิ่มข้อมูล</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {ADD_METHODS.map((method) => (

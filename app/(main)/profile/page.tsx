@@ -147,7 +147,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <MySessions sessions={mySessions.sessions} notice={sessionNotice} />
+      <div data-staff-tour="profile-sessions">
+        <MySessions sessions={mySessions.sessions} notice={sessionNotice} />
+      </div>
 
       {/* Change password */}
       {hasPassword ? (

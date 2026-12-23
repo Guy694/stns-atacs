@@ -13,6 +13,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { QUALITY_CHECKS, QUALITY_GRADE_LABELS, qualityCheck, type QualityGrade } from "@/lib/data-quality";
 import { getDataQuality, listIncompleteAssets, listSerialDuplicates } from "@/lib/data-quality-db";
 import { getAssetFacilityScopeIds } from "@/lib/facility-scope";
+import { missingFillHref } from "@/lib/asset-bulk";
+import { withBasePath } from "@/lib/base-path";
 import { hasPermission } from "@/lib/role-permissions";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
 
@@ -197,11 +199,15 @@ export default async function DataQualityPage({ searchParams }: Props) {
         </section>
 
         <section aria-labelledby="checks-heading" className="rounded-2xl border border-[var(--line)] bg-white p-5">
-          <h2 id="checks-heading" className="mb-3 text-base font-semibold">ความครบถ้วนรายหัวข้อ</h2>
+          <h2 id="checks-heading" className="mb-1 text-base font-semibold">ความครบถ้วนรายหัวข้อ</h2>
+          <p data-staff-tour="quality-fill" className="mb-3 flex items-start gap-2 rounded-lg bg-[var(--primary-soft)]/60 px-3 py-2 text-xs leading-5 text-[var(--foreground)]">
+            <AppIcon name="download" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary-text)]" />
+            <span>เติมข้อมูลหลายรายการ: กดไอคอน <b>ดาวน์โหลดไฟล์เติมข้อมูล</b> ท้ายหัวข้อ จะได้ไฟล์เฉพาะรายการที่ยังขาด กรอกใน Excel แล้วนำเข้ากลับที่ รายการทรัพย์สิน › นำเข้า CSV (ระบบตรวจก่อนนำเข้าทุกครั้ง)</span>
+          </p>
           <ul className="space-y-2.5">
             {quality.checkTotals.map((item) => (
-              <li key={item.key}>
-                <Link href={hrefFor({ check: item.key })} className={`block rounded-lg px-2 py-1.5 transition hover:bg-[var(--primary-soft)] ${check?.key === item.key ? "bg-[var(--primary-soft)]" : ""}`}>
+              <li key={item.key} className="flex items-start gap-1">
+                <Link href={hrefFor({ check: item.key })} className={`block min-w-0 flex-1 rounded-lg px-2 py-1.5 transition hover:bg-[var(--primary-soft)] ${check?.key === item.key ? "bg-[var(--primary-soft)]" : ""}`}>
                   <span className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="font-medium">{item.label}</span>
                     <span className="whitespace-nowrap tabular-nums text-xs text-[var(--muted)]">ขาด {numberFormat.format(item.missing)} · <b className="text-[var(--foreground)]">{percent(item.rate)}</b></span>
@@ -211,6 +217,16 @@ export default async function DataQualityPage({ searchParams }: Props) {
                   </span>
                   <span className="mt-0.5 block text-xs text-[var(--muted)]">{item.hint}</span>
                 </Link>
+                {item.missing > 0 && (
+                  <a
+                    href={withBasePath(missingFillHref(item.key, { facilityId: facilityId || null, district: district || null }))}
+                    title={`ดาวน์โหลดไฟล์เติมข้อมูล “${item.label}” (${numberFormat.format(item.missing)} รายการ)`}
+                    aria-label={`ดาวน์โหลดไฟล์เติมข้อมูล ${item.label}`}
+                    className="mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] text-[var(--primary-text)] transition hover:bg-[var(--primary-soft)]"
+                  >
+                    <AppIcon name="download" className="h-4 w-4" />
+                  </a>
+                )}
               </li>
             ))}
           </ul>
@@ -224,7 +240,14 @@ export default async function DataQualityPage({ searchParams }: Props) {
               <h2 id="incomplete-heading" className="text-base font-semibold">รายการที่ยังไม่มี “{check.label}” ({numberFormat.format(incomplete.total)} รายการ)</h2>
               <p className="mt-0.5 text-xs text-[var(--muted)]">เปิดรายการเพื่อแก้ไข หรือเติมหลายรายการพร้อมกันด้วยการนำเข้า CSV{incomplete.total > incomplete.rows.length ? ` · แสดง ${numberFormat.format(incomplete.rows.length)} รายการแรก` : ""}</p>
             </div>
-            <ActionIconLink href={hrefFor({ check: "" })} icon="close" label="ปิดรายการ" />
+            <div className="flex items-center gap-2">
+              {incomplete.total > 0 && (
+                <a href={withBasePath(missingFillHref(check.key, { facilityId: facilityId || null, district: district || null }))} className="primary-action gap-2">
+                  <AppIcon name="download" className="h-4 w-4" /> ดาวน์โหลดไฟล์เติมข้อมูล (CSV)
+                </a>
+              )}
+              <ActionIconLink href={hrefFor({ check: "" })} icon="close" label="ปิดรายการ" />
+            </div>
           </div>
           {incomplete.rows.length === 0 ? (
             <div className="relative isolate overflow-hidden px-5 py-10 text-center text-sm text-[var(--muted)]">

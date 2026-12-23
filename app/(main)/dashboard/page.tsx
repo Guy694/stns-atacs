@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         />
       </div>
 
-      <div className="order-1 grid gap-3 sm:order-none sm:gap-4 md:grid-cols-3">
+      <div data-staff-tour="overview-kpi" className="order-1 grid gap-3 sm:order-none sm:gap-4 md:grid-cols-3">
         <StatTile
           label="ครุภัณฑ์ทั้งหมด"
           value={numberFormat.format(summary.total)}

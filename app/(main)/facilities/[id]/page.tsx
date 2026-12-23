@@ -1,4 +1,5 @@
 import { AssetFilters } from "@/app/(main)/assets/_components/asset-filters";
+import { BulkAssetBar, BulkAssetCheckbox, BulkSelectAll } from "@/app/(main)/assets/_components/bulk-asset-edit";
 import { listAssetSubtypes } from "@/lib/asset-extensions";
 import { isItAsset } from "@/lib/asset-policy";
 import Link from "next/link";
@@ -256,7 +257,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                 updaterName={user.fullName}
                 mode="create"
               >
-                <button type="button" className="primary-action whitespace-nowrap">
+                <button type="button" data-staff-tour="asset-add" className="primary-action whitespace-nowrap">
                   <AppIcon name="plus" className="h-4 w-4" /> เพิ่มทรัพย์สิน
                 </button>
               </AssetFormModal>
@@ -272,17 +273,40 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
           <div className="relative isolate flex flex-col items-center overflow-hidden border-t border-black/6 px-6 py-12 text-center">
             <PhotoBackdrop image="office-desk" opacity="opacity-[0.10]" fade="bottom" />
             <AppIcon name="package" size={32} className="text-[var(--muted)]" />
-            <p className="mt-2 text-sm font-medium text-[var(--foreground)]">ไม่พบรายการทรัพย์สินที่ตรงกับเงื่อนไข</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">ลองเปลี่ยนคำค้นหรือล้างตัวกรอง</p>
+            {allAssets.length === 0 ? (
+              <>
+                <p className="mt-2 text-sm font-medium text-[var(--foreground)]">หน่วยงานนี้ยังไม่มีครุภัณฑ์ในทะเบียน</p>
+                <p className="mt-1 max-w-md text-xs leading-5 text-[var(--muted)]">
+                  {canManageAssets
+                    ? "เริ่มได้ 2 ทาง: กด “เพิ่มทรัพย์สิน” ด้านบนเพื่อกรอกทีละรายการ หรือ “นำเข้า” จากไฟล์ Excel/CSV ถ้ามีรายการจำนวนมาก"
+                    : "ยังไม่มีการบันทึกครุภัณฑ์ของหน่วยงานนี้ ติดต่อเจ้าหน้าที่พัสดุของหน่วยงานเพื่อเพิ่มข้อมูล"}
+                </p>
+                {canManageAssets && (
+                  <Link href="/assets/add-guide/" className="secondary-action mt-3 gap-2">
+                    <AppIcon name="file-text" className="h-4 w-4" /> ดูคู่มือเพิ่มครุภัณฑ์
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-sm font-medium text-[var(--foreground)]">ไม่พบรายการทรัพย์สินที่ตรงกับเงื่อนไข</p>
+                <p className="mt-1 text-xs text-[var(--muted)]">มีทั้งหมด {allAssets.length.toLocaleString("th-TH")} รายการ ลองเปลี่ยนคำค้นหรือล้างตัวกรอง</p>
+                <Link href={buildFacilityHref(facilityId, {})} className="secondary-action mt-3 gap-2">
+                  <AppIcon name="undo" className="h-4 w-4" /> ล้างตัวกรอง
+                </Link>
+              </>
+            )}
           </div>
         ) : (
-          <>
+          <div data-bulk-scope="facility-assets">
+            {canManageAssets && <div className="border-t border-black/6 px-4 py-2.5 sm:px-5"><BulkAssetBar scope="facility-assets" /></div>}
             {/* D2: มือถือแสดงเป็นการ์ด ตารางแสดงตั้งแต่ md ขึ้นไป (เรียงลำดับบนมือถือใช้ตัวเลือกในตัวกรองเพิ่มเติม) */}
             <ul className="divide-y divide-black/6 border-t border-black/6 md:hidden">
               {paged.rows.map((asset) => (
                 <li key={asset.id} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    {canManageAssets && <span className="pt-0.5"><BulkAssetCheckbox assetId={asset.id} assetName={asset.assetName} /></span>}
+                    <div className="min-w-0 flex-1">
                       <Link href={`/assets/${asset.id}`} className="font-semibold leading-snug text-[var(--accent-strong)] underline-offset-4 hover:underline">
                         {asset.assetName}
                       </Link>
@@ -342,6 +366,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-black/6 bg-stone-50/60 text-xs text-[var(--muted)]">
+                    {canManageAssets && <th className="w-10 px-3 py-2"><BulkSelectAll scope="facility-assets" /></th>}
                     <th className="w-12 whitespace-nowrap px-3 py-2 text-right font-medium">ลำดับ</th>
                     {th("number", "เลขทะเบียน")}
                     {th("name", "ชื่อทรัพย์สิน")}
@@ -356,6 +381,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                 <tbody className="divide-y divide-black/4">
                   {paged.rows.map((asset, rowIndex) => (
                     <tr key={asset.id} className="transition hover:bg-white/50">
+                      {canManageAssets && <td className="px-3 py-2"><BulkAssetCheckbox assetId={asset.id} assetName={asset.assetName} /></td>}
                       <td className="px-3 py-2 text-right tabular-nums text-[var(--muted)]">{(paged.start + rowIndex).toLocaleString("th-TH")}</td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <Link
@@ -413,7 +439,7 @@ export default async function FacilityDetailPage({ params, searchParams }: Props
                 </tbody>
               </table>
             </div>
-          </>
+          </div>
         )}
         <TablePagination {...paged} hrefFor={(page) => pageHref(basePath, query, page)} label="แบ่งหน้ารายการทรัพย์สิน" className="border-t border-black/6" />
       </div>

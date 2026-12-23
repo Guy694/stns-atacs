@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { InspectionProgressPanel } from "@/app/_components/work-panels";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { FacilitySelect } from "@/app/_components/ui/facility-select";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
@@ -107,7 +108,7 @@ export default async function InspectionCoveragePage({ searchParams }: Props) {
         {canCreate && <Link href="/inspection?view=new" className="primary-action"><AppIcon name="plus" className="h-4 w-4" /> เปิดรอบตรวจนับ</Link>}
       </header>
 
-      <form method="GET" className="grid gap-3 rounded-2xl border border-[var(--line)] bg-white p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <form method="GET" data-staff-tour="coverage-filter" className="grid gap-3 rounded-2xl border border-[var(--line)] bg-white p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="text-xs">
           <span className="mb-1 block text-xs text-[var(--muted)]">ปีงบประมาณ</span>
           <select name="fy" defaultValue={String(fiscalYear)} className="filter-control w-full">
@@ -145,10 +146,23 @@ export default async function InspectionCoveragePage({ searchParams }: Props) {
           <p className="mt-0.5 text-xs text-[var(--muted)]">เปิดรอบตรวจนับตามกลุ่มงานเพื่อให้ครอบคลุมรายการเหล่านี้{uncovered.total > uncovered.rows.length ? ` · แสดง ${uncovered.rows.length.toLocaleString("th-TH")} รายการแรก` : ""}</p>
         </div>
         {uncovered.rows.length === 0 ? (
-          <div className="relative isolate overflow-hidden px-5 py-10 text-center text-sm text-[var(--muted)]">
+          <div className="relative isolate overflow-hidden px-5 py-10">
             <PhotoBackdrop image="office-desk" fade="bottom" />
-            <AppIcon name="check" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-            <p>ครุภัณฑ์ทุกรายการอยู่ในรอบตรวจนับของปีงบประมาณ {fiscalYear} แล้ว</p>
+            {progress.totals.assets === 0 ? (
+              <EmptyHint
+                icon="package"
+                title="ยังไม่มีครุภัณฑ์ในขอบเขตที่เลือก"
+                description="ลองเลือกปีงบประมาณ อำเภอ หรือหน่วยงานอื่นด้านบน หรือเพิ่มครุภัณฑ์ในทะเบียนก่อนเปิดรอบตรวจนับ"
+                actions={[{ href: "/assets", label: "ไปที่รายการทรัพย์สิน", icon: "package" }]}
+              />
+            ) : (
+              <EmptyHint
+                icon="check"
+                title={`ครุภัณฑ์ทุกรายการอยู่ในรอบตรวจนับของปีงบประมาณ ${fiscalYear} แล้ว`}
+                description="อยู่ในรอบไม่ได้แปลว่าตรวจเสร็จ ดูความคืบหน้าแต่ละหน่วยงานด้านบน แล้วเปิดรอบเพื่อบันทึกผลที่ยังค้าง"
+                actions={[{ href: "/inspection", label: "ไปที่รอบตรวจนับ", icon: "clipboard-check" }]}
+              />
+            )}
           </div>
         ) : (
           <DataTable

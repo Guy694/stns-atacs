@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { StatusBadge } from "@/app/_components/ui/status-badge";
 import { AppIcon } from "@/app/_components/ui/icon";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { PhotoBackdrop } from "@/app/_components/ui/photo-backdrop";
 import { listRepairs, summarizeRepairs } from "@/lib/asset-repairs";
 import { fiscalYearOf, fiscalYearRange } from "@/lib/asset-valuation";
@@ -123,7 +124,7 @@ export default async function RepairsPage({ searchParams }: Props) {
           <p className="mt-1 text-sm text-[var(--muted)]">แจ้งซ่อม ติดตามสถานะ ค่าใช้จ่าย และทรัพย์สินที่เสียบ่อย</p>
         </div>
         {canManage && (
-          <Link href="/repairs/new" className="primary-action">
+          <Link href="/repairs/new" data-staff-tour="repairs-new" className="primary-action">
             <AppIcon name="plus" className="h-4 w-4" /> แจ้งซ่อม
           </Link>
         )}
@@ -187,10 +188,29 @@ export default async function RepairsPage({ searchParams }: Props) {
           </nav>
 
           {list.rows.length === 0 ? (
-            <section className="glass-panel relative isolate overflow-hidden rounded-2xl p-10 text-center text-sm text-[var(--muted)]">
+            <section className="glass-panel relative isolate overflow-hidden rounded-2xl p-10">
               <PhotoBackdrop image="it-storage" fade="bottom" />
-              <AppIcon name="wrench" className="mx-auto mb-2 h-8 w-8 text-[var(--primary)]" />
-              <p>ไม่มีงานซ่อมในสถานะนี้</p>
+              {statusParam === "all" ? (
+                <EmptyHint
+                  icon="wrench"
+                  title="ยังไม่มีงานซ่อมในขอบเขตของคุณ"
+                  description={canManage
+                    ? "แจ้งซ่อมได้จากปุ่ม แจ้งซ่อม ด้านบน หรือเปิดหน้ารายละเอียดครุภัณฑ์ (ค้นหาในรายการทรัพย์สิน หรือสแกน QR บนสติกเกอร์) แล้วกด แจ้งซ่อม"
+                    : "งานซ่อมจะแสดงที่นี่เมื่อเจ้าหน้าที่ของหน่วยงานแจ้งซ่อมจากหน้ารายละเอียดครุภัณฑ์"}
+                  actions={canManage ? [
+                    { href: "/repairs/new", label: "แจ้งซ่อม", icon: "plus", primary: true },
+                    { href: "/assets", label: "ไปที่รายการทรัพย์สิน", icon: "package" },
+                    { href: "/scan", label: "สแกน QR", icon: "qr" },
+                  ] : []}
+                />
+              ) : (
+                <EmptyHint
+                  icon="wrench"
+                  title={`ไม่มีงานซ่อมในสถานะ “${tabs.find((tab) => tab.key === statusParam)?.label ?? statusParam}”`}
+                  description="ลองเลือกแท็บ ทั้งหมด เพื่อดูงานซ่อมทุกสถานะ"
+                  actions={[{ href: `/repairs?status=all&fy=${fiscalYear}`, label: "ดูงานซ่อมทั้งหมด", icon: "eye" }]}
+                />
+              )}
             </section>
           ) : (
             <section aria-label="รายการงานซ่อม" className="flex flex-col gap-2">
@@ -207,7 +227,7 @@ export default async function RepairsPage({ searchParams }: Props) {
                 ]}
                 csvName="งานซ่อมบำรุง-ATACS"
                 csvHeaders={CSV_HEADERS}
-                emptyText="ไม่พบงานซ่อมที่ตรงกับเงื่อนไข"
+                emptyText={<EmptyHint icon="search" title="ไม่พบงานซ่อมที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง เพื่อดูงานซ่อมทั้งหมดในแท็บนี้" />}
               />
               {list.rows.length >= LIST_CAP && (
                 <p className="px-1 text-xs text-amber-700">แสดง {LIST_CAP.toLocaleString("th-TH")} รายการล่าสุด กรุณาเลือกสถานะเพื่อจำกัดรายการ</p>

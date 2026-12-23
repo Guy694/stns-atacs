@@ -100,7 +100,7 @@ export function QrScannerPanel({ searchPath }: { searchPath: string }) {
           )}
         </div>
 
-        <div className="mt-4 flex flex-col items-center gap-2">
+        <div data-staff-tour="scan-camera" className="mt-4 flex flex-col items-center gap-2">
           {scanning ? (
             <button type="button" onClick={() => setActive(false)} className="secondary-action w-full max-w-sm gap-2">
               <AppIcon name="power-off" aria-hidden="true" className="h-5 w-5" /> ปิดกล้อง

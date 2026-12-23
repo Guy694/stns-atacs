@@ -7,6 +7,7 @@ import { restoreAssetAction } from "@/app/(main)/assets/actions";
 import { ActionIconButton } from "@/app/_components/ui/action-icon-button";
 import { confirmAction, showError } from "@/app/_components/ui/confirm";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/app/_components/ui/data-table-client";
+import { EmptyHint } from "@/app/_components/ui/empty-hint";
 import { toast } from "@/app/_components/ui/toast";
 import type { DeletedAssetRow } from "@/lib/assets";
 
@@ -115,7 +116,7 @@ export function TrashTable({ rows, canRestore }: { rows: TrashRow[]; canRestore:
       ]}
       csvName="ถังขยะทรัพย์สิน-ATACS"
       csvHeaders={["เลขครุภัณฑ์", "ชื่อ", "หน่วยงาน", "ลบเมื่อ", "ลบโดย"]}
-      emptyText="ไม่พบรายการที่ตรงกับเงื่อนไข"
+      emptyText={<EmptyHint icon="search" title="ไม่พบรายการที่ตรงกับคำค้นหาหรือตัวกรอง" description="ลองลบคำค้นหา หรือกด ล้างตัวกรอง" />}
       bare
     />
   );
